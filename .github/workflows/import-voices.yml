@@ -1,0 +1,23 @@
+# Turns voices/import.json into phrase clips in public/audio/<lang>/ and commits them.
+name: Import voices
+on:
+  push:
+    paths: ['voices/import.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 scripts/import_voices.py
+      - name: Commit the clips
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git rm -q voices/import.json
+          git add public/audio
+          git commit -m "Add voice recordings"
+          git push

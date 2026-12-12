@@ -1,0 +1,927 @@
+{
+ "en": {
+  "url": "https://elevenlabsusercontent.com/database/workspace/a1a334c728a04e89bcafb3c3d0a3d4db/content_generation/8nrbGneTDMUvFV9jvuNS/O3omR1CpDka1O7rLvAUj/content.mp3?Expires=1797048000&KeyName=assets-cdn-key-1&Signature=fCp5N3VglNAbK18h5V6oo-v_39c=",
+  "cuts": {
+   "intro": [
+    0.0,
+    1.893
+   ],
+   "med_first": [
+    2.329,
+    3.504
+   ],
+   "med_second": [
+    3.752,
+    5.077
+   ],
+   "med_third": [
+    5.385,
+    6.539
+   ],
+   "med_fourth": [
+    6.823,
+    8.127
+   ],
+   "take": [
+    8.465,
+    9.107
+   ],
+   "num_half": [
+    9.177,
+    10.096
+   ],
+   "num_1": [
+    10.405,
+    11.196
+   ],
+   "num_2": [
+    11.741,
+    12.469
+   ],
+   "num_3": [
+    13.063,
+    14.046
+   ],
+   "num_4": [
+    14.725,
+    15.687
+   ],
+   "num_5": [
+    16.314,
+    17.34
+   ],
+   "num_6": [
+    18.015,
+    18.913
+   ],
+   "num_7": [
+    19.627,
+    20.674
+   ],
+   "num_8": [
+    21.418,
+    22.231
+   ],
+   "num_9": [
+    22.957,
+    23.94
+   ],
+   "num_10": [
+    24.698,
+    25.511
+   ],
+   "num_12": [
+    26.351,
+    27.291
+   ],
+   "num_14": [
+    28.121,
+    29.253
+   ],
+   "num_21": [
+    29.945,
+    31.078
+   ],
+   "num_30": [
+    31.952,
+    32.978
+   ],
+   "unit_tablet": [
+    33.624,
+    34.543
+   ],
+   "unit_tablets": [
+    35.164,
+    36.126
+   ],
+   "unit_capsule": [
+    36.744,
+    37.706
+   ],
+   "unit_capsules": [
+    38.251,
+    39.341
+   ],
+   "unit_spoon": [
+    40.068,
+    41.137
+   ],
+   "unit_spoons": [
+    41.857,
+    42.989
+   ],
+   "time_morning": [
+    43.861,
+    44.972
+   ],
+   "time_afternoon": [
+    45.645,
+    47.013
+   ],
+   "time_night": [
+    47.603,
+    48.629
+   ],
+   "and": [
+    48.882,
+    49.609
+   ],
+   "food_before": [
+    49.801,
+    51.125
+   ],
+   "food_after": [
+    51.693,
+    52.804
+   ],
+   "for": [
+    53.548,
+    54.83
+   ],
+   "word_day": [
+    55.381,
+    56.215
+   ],
+   "word_days": [
+    56.958,
+    58.005
+   ],
+   "word_week": [
+    58.727,
+    59.603
+   ],
+   "word_weeks": [
+    60.452,
+    61.393
+   ],
+   "dur_ongoing": [
+    61.951,
+    64.492
+   ],
+   "warn_finish": [
+    64.98,
+    67.67
+   ],
+   "warn_nostop": [
+    68.087,
+    72.569
+   ],
+   "warn_shake": [
+    73.06,
+    75.451
+   ],
+   "checkup_in": [
+    75.867,
+    78.045
+   ],
+   "checkup_bring": [
+    78.52,
+    80.143
+   ],
+   "done": [
+    80.66,
+    82.0
+   ]
+  }
+ },
+ "pcm": {
+  "url": "https://elevenlabsusercontent.com/database/workspace/a1a334c728a04e89bcafb3c3d0a3d4db/content_generation/CUMbX3JqjuIahyMF1dyy/4I6ye30bBVoXrSK19KCt/content.mp3?Expires=1797048000&KeyName=assets-cdn-key-1&Signature=0CTqvARnVJ3MSSVt2yx3v1dyuzE=",
+  "cuts": {
+   "intro": [
+    0.0,
+    2.405
+   ],
+   "med_first": [
+    5.285,
+    6.545
+   ],
+   "med_second": [
+    10.033,
+    11.315
+   ],
+   "med_third": [
+    14.825,
+    15.979
+   ],
+   "med_fourth": [
+    18.483,
+    19.722
+   ],
+   "take": [
+    23.265,
+    23.949
+   ],
+   "num_half": [
+    25.141,
+    25.869
+   ],
+   "num_1": [
+    27.237,
+    28.049
+   ],
+   "num_2": [
+    29.397,
+    30.124
+   ],
+   "num_3": [
+    31.549,
+    32.319
+   ],
+   "num_4": [
+    33.615,
+    34.513
+   ],
+   "num_5": [
+    35.805,
+    36.831
+   ],
+   "num_6": [
+    38.311,
+    39.251
+   ],
+   "num_7": [
+    40.709,
+    41.65
+   ],
+   "num_8": [
+    43.296,
+    43.981
+   ],
+   "num_9": [
+    45.585,
+    46.44
+   ],
+   "num_10": [
+    47.838,
+    48.523
+   ],
+   "num_12": [
+    51.084,
+    51.939
+   ],
+   "num_14": [
+    53.968,
+    55.037
+   ],
+   "num_21": [
+    56.665,
+    57.776
+   ],
+   "num_30": [
+    59.261,
+    60.159
+   ],
+   "unit_tablet": [
+    60.475,
+    61.202
+   ],
+   "unit_tablets": [
+    62.691,
+    63.503
+   ],
+   "unit_capsule": [
+    64.939,
+    65.773
+   ],
+   "unit_capsules": [
+    67.178,
+    68.055
+   ],
+   "unit_spoon": [
+    69.407,
+    70.39
+   ],
+   "unit_spoons": [
+    72.036,
+    72.913
+   ],
+   "time_morning": [
+    74.153,
+    75.264
+   ],
+   "time_afternoon": [
+    77.164,
+    78.275
+   ],
+   "time_night": [
+    79.875,
+    80.943
+   ],
+   "and": [
+    81.925,
+    82.673
+   ],
+   "food_before": [
+    82.871,
+    84.153
+   ],
+   "food_after": [
+    84.516,
+    85.841
+   ],
+   "for": [
+    87.321,
+    88.496
+   ],
+   "word_day": [
+    88.742,
+    89.64
+   ],
+   "word_days": [
+    90.914,
+    91.919
+   ],
+   "word_week": [
+    93.349,
+    94.205
+   ],
+   "word_weeks": [
+    95.866,
+    96.807
+   ],
+   "dur_ongoing": [
+    99.189,
+    101.729
+   ],
+   "warn_finish": [
+    103.159,
+    106.105
+   ],
+   "warn_nostop": [
+    107.364,
+    112.251
+   ],
+   "warn_shake": [
+    113.772,
+    116.27
+   ],
+   "checkup_in": [
+    117.296,
+    119.047
+   ],
+   "checkup_bring": [
+    119.715,
+    121.168
+   ],
+   "done": [
+    121.824,
+    123.28
+   ]
+  }
+ },
+ "ig": {
+  "url": "https://elevenlabsusercontent.com/database/workspace/a1a334c728a04e89bcafb3c3d0a3d4db/content_generation/UyEJ00PWE5Ln1dsZUErA/3YG2Duc8xUpDt6opfxlF/content.mp3?Expires=1797048000&KeyName=assets-cdn-key-1&Signature=43JTRcgFqHronKZn5zHP4NegheI=",
+  "cuts": {
+   "intro": [
+    0.0,
+    2.363
+   ],
+   "med_first": [
+    3.323,
+    4.307
+   ],
+   "med_second": [
+    5.253,
+    6.322
+   ],
+   "med_third": [
+    7.273,
+    8.321
+   ],
+   "med_fourth": [
+    9.336,
+    10.362
+   ],
+   "take": [
+    11.313,
+    11.977
+   ],
+   "num_half": [
+    12.697,
+    13.531
+   ],
+   "num_1": [
+    14.463,
+    15.212
+   ],
+   "num_2": [
+    15.998,
+    16.683
+   ],
+   "num_3": [
+    17.582,
+    18.352
+   ],
+   "num_4": [
+    19.387,
+    20.093
+   ],
+   "num_5": [
+    21.075,
+    21.93
+   ],
+   "num_6": [
+    22.822,
+    23.784
+   ],
+   "num_7": [
+    24.672,
+    25.634
+   ],
+   "num_8": [
+    26.542,
+    27.483
+   ],
+   "num_9": [
+    28.486,
+    29.405
+   ],
+   "num_10": [
+    30.333,
+    30.954
+   ],
+   "num_12": [
+    31.842,
+    32.868
+   ],
+   "num_14": [
+    33.886,
+    34.891
+   ],
+   "num_21": [
+    36.009,
+    37.376
+   ],
+   "num_30": [
+    38.571,
+    39.512
+   ],
+   "unit_tablet": [
+    40.402,
+    41.407
+   ],
+   "unit_tablets": [
+    42.395,
+    43.399
+   ],
+   "unit_capsule": [
+    44.497,
+    45.395
+   ],
+   "unit_capsules": [
+    46.467,
+    47.344
+   ],
+   "unit_spoon": [
+    48.232,
+    49.045
+   ],
+   "unit_spoons": [
+    50.087,
+    50.9
+   ],
+   "time_morning": [
+    51.843,
+    52.677
+   ],
+   "time_afternoon": [
+    53.645,
+    54.649
+   ],
+   "time_night": [
+    55.615,
+    56.491
+   ],
+   "and": [
+    57.372,
+    58.014
+   ],
+   "food_before": [
+    58.882,
+    60.335
+   ],
+   "food_after": [
+    61.283,
+    62.864
+   ],
+   "for": [
+    63.937,
+    65.155
+   ],
+   "word_day": [
+    66.166,
+    67.0
+   ],
+   "word_days": [
+    68.016,
+    68.871
+   ],
+   "word_week": [
+    70.031,
+    70.759
+   ],
+   "word_weeks": [
+    71.859,
+    72.629
+   ],
+   "dur_ongoing": [
+    73.439,
+    76.428
+   ],
+   "warn_finish": [
+    77.064,
+    80.799
+   ],
+   "warn_nostop": [
+    81.733,
+    85.17
+   ],
+   "warn_shake": [
+    86.072,
+    88.933
+   ],
+   "checkup_in": [
+    90.007,
+    92.463
+   ],
+   "checkup_bring": [
+    93.135,
+    94.311
+   ],
+   "done": [
+    95.233,
+    97.04
+   ]
+  }
+ },
+ "yo": {
+  "url": "https://elevenlabsusercontent.com/database/workspace/a1a334c728a04e89bcafb3c3d0a3d4db/content_generation/2HLgLoaSpssy8JhQ4NTU/PlWi740W83AE6rfJUNiz/content.mp3?Expires=1797048000&KeyName=assets-cdn-key-1&Signature=oI3ryDxKdPhQ2X2MLvuPF7eXZ9E=",
+  "cuts": {
+   "intro": [
+    0.0,
+    2.33
+   ],
+   "med_first": [
+    3.36,
+    4.42
+   ],
+   "med_second": [
+    5.37,
+    6.39
+   ],
+   "med_third": [
+    7.31,
+    8.48
+   ],
+   "med_fourth": [
+    9.63,
+    10.67
+   ],
+   "take": [
+    11.52,
+    12.3
+   ],
+   "num_half": [
+    12.57,
+    13.4
+   ],
+   "num_1": [
+    14.05,
+    14.8
+   ],
+   "num_2": [
+    16.37,
+    17.21
+   ],
+   "num_3": [
+    17.61,
+    18.41
+   ],
+   "num_4": [
+    19.15,
+    20.08
+   ],
+   "num_5": [
+    20.44,
+    21.62
+   ],
+   "num_6": [
+    22.29,
+    23.28
+   ],
+   "num_7": [
+    23.71,
+    24.64
+   ],
+   "num_8": [
+    25.55,
+    26.59
+   ],
+   "num_9": [
+    27.41,
+    28.3
+   ],
+   "num_10": [
+    28.94,
+    29.92
+   ],
+   "num_12": [
+    30.64,
+    31.66
+   ],
+   "num_14": [
+    32.46,
+    33.82
+   ],
+   "num_21": [
+    34.67,
+    35.45
+   ],
+   "num_30": [
+    36.28,
+    37.41
+   ],
+   "unit_tablet": [
+    38.41,
+    39.55
+   ],
+   "unit_tablets": [
+    40.45,
+    41.4
+   ],
+   "unit_capsule": [
+    42.45,
+    43.37
+   ],
+   "unit_capsules": [
+    44.25,
+    45.07
+   ],
+   "unit_spoon": [
+    46.08,
+    46.92
+   ],
+   "unit_spoons": [
+    48.05,
+    48.92
+   ],
+   "time_morning": [
+    49.72,
+    50.62
+   ],
+   "time_afternoon": [
+    51.51,
+    52.32
+   ],
+   "time_night": [
+    53.46,
+    54.19
+   ],
+   "and": [
+    55.29,
+    56.53
+   ],
+   "food_before": [
+    57.22,
+    58.86
+   ],
+   "food_after": [
+    59.99,
+    61.18
+   ],
+   "for": [
+    62.09,
+    62.79
+   ],
+   "word_day": [
+    63.86,
+    64.59
+   ],
+   "word_days": [
+    65.62,
+    66.3
+   ],
+   "word_week": [
+    67.54,
+    68.22
+   ],
+   "word_weeks": [
+    69.31,
+    71.18
+   ],
+   "dur_ongoing": [
+    71.97,
+    73.49
+   ],
+   "warn_finish": [
+    74.59,
+    78.24
+   ],
+   "warn_nostop": [
+    79.32,
+    83.32
+   ],
+   "warn_shake": [
+    84.44,
+    87.27
+   ],
+   "checkup_in": [
+    88.26,
+    90.61
+   ],
+   "checkup_bring": [
+    91.4,
+    93.02
+   ],
+   "done": [
+    94.04,
+    95.12
+   ]
+  }
+ },
+ "ha": {
+  "url": "https://elevenlabsusercontent.com/database/workspace/a1a334c728a04e89bcafb3c3d0a3d4db/content_generation/yM2IZSMRuhWyP6uPjyZt/xuyB9SOs4XxZgGmv15Ov/content.mp3?Expires=1797048000&KeyName=assets-cdn-key-1&Signature=5UwnYLu30tpH22KFTM5YzfNaJ-c=",
+  "cuts": {
+   "intro": [
+    0.0,
+    2.32
+   ],
+   "med_first": [
+    2.964,
+    4.609
+   ],
+   "med_second": [
+    5.12,
+    6.637
+   ],
+   "med_third": [
+    7.233,
+    8.728
+   ],
+   "med_fourth": [
+    9.199,
+    10.651
+   ],
+   "take": [
+    11.583,
+    12.3
+   ],
+   "num_half": [
+    13.924,
+    14.865
+   ],
+   "num_1": [
+    15.36,
+    16.301
+   ],
+   "num_2": [
+    16.985,
+    17.905
+   ],
+   "num_3": [
+    18.483,
+    19.423
+   ],
+   "num_4": [
+    20.054,
+    21.016
+   ],
+   "num_5": [
+    21.623,
+    22.606
+   ],
+   "num_6": [
+    23.224,
+    24.378
+   ],
+   "num_7": [
+    25.034,
+    26.039
+   ],
+   "num_8": [
+    26.725,
+    27.517
+   ],
+   "num_9": [
+    28.154,
+    29.031
+   ],
+   "num_10": [
+    29.519,
+    30.886
+   ],
+   "num_12": [
+    31.493,
+    32.881
+   ],
+   "num_14": [
+    33.575,
+    35.156
+   ],
+   "num_21": [
+    35.814,
+    36.883
+   ],
+   "num_30": [
+    37.617,
+    38.536
+   ],
+   "unit_tablet": [
+    39.174,
+    40.093
+   ],
+   "unit_tablets": [
+    40.703,
+    41.665
+   ],
+   "unit_capsule": [
+    42.377,
+    43.296
+   ],
+   "unit_capsules": [
+    43.861,
+    44.823
+   ],
+   "unit_spoon": [
+    45.547,
+    46.53
+   ],
+   "unit_spoons": [
+    47.123,
+    48.191
+   ],
+   "time_morning": [
+    48.824,
+    49.85
+   ],
+   "time_afternoon": [
+    50.484,
+    51.531
+   ],
+   "time_night": [
+    52.247,
+    53.294
+   ],
+   "and": [
+    54.182,
+    56.104
+   ],
+   "food_before": [
+    56.693,
+    58.593
+   ],
+   "food_after": [
+    59.287,
+    60.654
+   ],
+   "for": [
+    61.428,
+    62.305
+   ],
+   "word_day": [
+    63.109,
+    64.007
+   ],
+   "word_days": [
+    64.705,
+    65.582
+   ],
+   "word_week": [
+    66.358,
+    67.256
+   ],
+   "word_weeks": [
+    68.008,
+    68.49
+   ],
+   "dur_ongoing": [
+    68.45,
+    71.997
+   ],
+   "warn_finish": [
+    72.675,
+    75.237
+   ],
+   "warn_nostop": [
+    76.173,
+    80.293
+   ],
+   "warn_shake": [
+    80.954,
+    83.921
+   ],
+   "checkup_in": [
+    84.44,
+    87.429
+   ],
+   "checkup_bring": [
+    87.971,
+    89.701
+   ],
+   "done": [
+    90.375,
+    92.32
+   ]
+  }
+ }
+}
