@@ -68,9 +68,9 @@ flowchart LR
 
 The whole card is encoded into the part of the link after `#` (compact JSON, base64url). Browsers never send that part to the server, so PharmHub has **no patient database** and never receives a prescription. Once opened, the card is saved on the phone and works **offline** through a service worker.
 
-### Real voices, built from about 45 phrases
+### Nigerian voices, built from about 45 phrases
 
-Machine translation and robot voices aren't good enough for medicine in Igbo or Hausa. Instead, each instruction is assembled from about 45 short recorded phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. A native speaker records them once, and PharmHub can then say any prescription the form can produce.
+A phone's built-in voice reads Igbo, Yorùbá and Hausa as if they were English, which is useless for medicine. Instead, each instruction is assembled from about 45 short phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. The shipped voices were generated once with a Nigerian voice on ElevenLabs (`eleven_v3`), then cut into one clip per phrase by `scripts/import_voices.py`. A native speaker can re-record any phrase in the Voice studio, and their recording replaces the generated one.
 
 Each language keeps its own word order. English and Pidgin put the number first ("two tablets"). Igbo puts it after the noun ("mkpụrụ ọgwụ abụọ") except for one and half. Yorùbá and Hausa put it after the noun ("ƙwaya biyu") except for half.
 
@@ -200,6 +200,7 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)**: QR codes for the patient cards (from cdnjs)
 - **[JSZip](https://stuk.github.io/jszip/)**: zipping studio recordings for download (from cdnjs)
 - **Web Speech API, MediaRecorder, IndexedDB, Service Workers and the Push API**: built into the browser
+- **[ElevenLabs](https://elevenlabs.io)**: the Nigerian voice for all five languages (eleven_v3)
 - **[Inter](https://rsms.me/inter/) and [Kalam](https://fonts.google.com/specimen/Kalam)** from Google Fonts
 - **[Claude](https://claude.ai) by Anthropic**: AI pair programmer for research, design and code during the hackathon
 
