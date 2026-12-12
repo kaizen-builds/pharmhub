@@ -1,0 +1,12 @@
+# Calls the reminder sender every 5 minutes. GitHub may run scheduled jobs a few
+# minutes late; the sender still sends a reminder up to 90 minutes after its time.
+name: Send dose reminders
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 https://pharmhub-nu.vercel.app/api/reminders
