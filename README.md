@@ -82,9 +82,18 @@ For every phrase, playback uses the first voice available:
 
 The pharmacist sets every dose. PharmHub only says what they entered; it never generates medical advice.
 
-### Reminders
+### Dose reminders
 
-Patients can allow notifications on their card. PharmHub uses standard Web Push (VAPID) through the `web-push` library, so it works on Android and on iPhones where the card has been added to the home screen. Test reminders work today; reminders sent automatically at each dose time are the next step (see [What's next](#whats-next)).
+On the card, the patient taps **Turn on reminders**. They can change the morning, afternoon and night times to fit their day. The phone then gets a notification at each dose time, in the card's language, until the last day of the longest course. Tapping it opens the card at a "Time for your night medicine" banner with a Listen button for just those medicines.
+
+How it works:
+
+- The card sends `/api/schedule` the phone's Web Push subscription, its time zone, and for each time of day the time, the last day and a short generic message such as "Your night medicine. Tap to hear how to take it."
+- That schedule is saved as one private file in Vercel Blob. **No medicine names or doses are stored**; the card on the phone still holds the prescription.
+- `/api/reminders` checks every schedule and sends the reminders that are due, using the `web-push` library with VAPID keys. Each reminder is sent once per day, and finished or expired schedules are deleted.
+- A GitHub Actions workflow (`.github/workflows/send-reminders.yml`) calls `/api/reminders` every 5 minutes. GitHub can start scheduled jobs a few minutes late, so a reminder still goes out up to 90 minutes after its time. Vercel's daily cron in `vercel.json` is a backup.
+
+Reminders work on Android, and on iPhone once the card has been added to the Home Screen.
 
 ## Features
 
@@ -104,7 +113,9 @@ pharmhub/
 ├── api/                    Vercel Functions
 │   ├── vapid.js            public key browsers need to subscribe to reminders
 │   ├── test-push.js        sends one reminder to the phone that asked for it
-│   └── reminders.js        scheduled job (runs from vercel.json)
+│   ├── schedule.js         saves or removes a phone's reminder schedule
+│   ├── reminders.js        sends the reminders that are due
+│   └── _lib/               shared storage and validation code
 ├── public/                 the whole site, no build step
 │   ├── index.html          landing page
 │   ├── pharmacist.html     the form at the counter
@@ -162,11 +173,12 @@ npx vercel dev
    | `VAPID_PUBLIC_KEY` | Public key from step 2 |
    | `VAPID_PRIVATE_KEY` | Private key from step 2 (mark it sensitive) |
    | `VAPID_SUBJECT` | Your site URL, e.g. `https://pharmhub-nu.vercel.app` |
-   | `CRON_SECRET` | Any long random string; protects `/api/reminders` |
+   | `CRON_SECRET` | Any long random string; Vercel's cron sends it to `/api/reminders` |
+   | `BLOB_READ_WRITE_TOKEN` | Added for you when you connect a private Vercel Blob store to the project |
 
 4. Redeploy. The cards, form and studio work without the variables; only reminders need them.
 
-On Vercel's free Hobby plan, cron jobs run at most once a day, so `vercel.json` schedules `/api/reminders` daily. To run it more often for free, call it from a service such as [cron-job.org](https://cron-job.org) with the header `Authorization: Bearer <CRON_SECRET>`.
+On Vercel's free Hobby plan, cron jobs run at most once a day, so the GitHub Actions workflow calls `/api/reminders` every 5 minutes instead. Change the URL in `.github/workflows/send-reminders.yml` to your own site. `/api/reminders` is safe to call often, because each reminder goes out once per day.
 
 ## Adding real voices
 
@@ -180,13 +192,12 @@ Recordings made in the studio also play straight away on cards opened on the sam
 ## Privacy and safety
 
 - **No prescription leaves the phone.** The card data sits after `#` in the link, which browsers don't send to servers. There's no database of patients or prescriptions.
-- **Reminder subscriptions** are sent to the server only to deliver a notification and aren't stored.
+- **Reminder schedules** hold only the phone's push subscription, its time zone, the chosen times, the last reminder day and a generic message. They are stored privately and deleted when the course ends or the patient turns reminders off.
 - **No medical advice.** PharmHub reads out exactly what the pharmacist entered. Every card tells the patient to ask their pharmacist if anything is unclear.
 - **Input is validated** when a card is decoded, so a tampered link can't inject markup or impossible doses.
 
 ## What's next
 
-- **Scheduled dose reminders**: store each card's schedule with its push subscription and send a nudge at every dose time, in the patient's language
 - **Native-speaker recordings** for all five languages, shipped with the site
 - **More languages**, such as Tiv, Efik, Kanuri and Ijaw, using the same phrase set
 - **Refill and check-up nudges** a few days before the date
