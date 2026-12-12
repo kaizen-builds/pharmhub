@@ -8,10 +8,10 @@
 A pharmacist fills one short form. The patient scans a card and hears exactly how to take each medicine in Pidgin, Igbo, Yorùbá, Hausa or English.</p>
 
 <p align="center">
-  <a href="https://pharmhub.vercel.app">Live site</a> |
-  <a href="https://pharmhub.vercel.app/p#sample">Hear a sample card</a> |
-  <a href="https://pharmhub.vercel.app/pharmacist">Make a card</a> |
-  <a href="https://pharmhub.vercel.app/studio">Voice studio</a>
+  <a href="https://pharmhub-nu.vercel.app">Live site</a> |
+  <a href="https://pharmhub-nu.vercel.app/p#sample">Hear a sample card</a> |
+  <a href="https://pharmhub-nu.vercel.app/pharmacist">Make a card</a> |
+  <a href="https://pharmhub-nu.vercel.app/studio">Voice studio</a>
 </p>
 
 ![PharmHub: medicine that tells you how to take it](public/icons/og.png)
@@ -161,7 +161,7 @@ npx vercel dev
    | --- | --- |
    | `VAPID_PUBLIC_KEY` | Public key from step 2 |
    | `VAPID_PRIVATE_KEY` | Private key from step 2 (mark it sensitive) |
-   | `VAPID_SUBJECT` | Your site URL, e.g. `https://pharmhub.vercel.app` |
+   | `VAPID_SUBJECT` | Your site URL, e.g. `https://pharmhub-nu.vercel.app` |
    | `CRON_SECRET` | Any long random string; protects `/api/reminders` |
 
 4. Redeploy. The cards, form and studio work without the variables; only reminders need them.
