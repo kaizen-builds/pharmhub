@@ -145,6 +145,11 @@ p { margin: 0; }
   .cloud.c2 { width: 190px; left: auto; right: -90px; top: 420px; }
   .cloud.c4 { width: 380px; left: 10%; top: 470px; }
   .cloud.c3, .cloud.c5 { display: none; }
+}
+@media (max-width: 560px) {
+  .phones { height: 520px; }
+  .phone.left { display: none; }
+  .phone.right { left: calc(50% - 130px); transform: none; }
   .mini-who { display: none; }
   .phone-screen .slot .slot-label { font-size: .68rem; }
 }

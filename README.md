@@ -25,6 +25,7 @@ Built for **Zura Hack: Beta Edition** (7–20 December 2026).
 In most Nigerian pharmacies, the instructions for a medicine are a few words of shorthand on a small envelope: `1 cap tds × 5/7, p.c.` That only works if the patient can read it, understands it, and still remembers it at 9pm three weeks later.
 
 - **About 3 in 10 Nigerian adults can't read or write.** For them, an English label is a guess. ([World Bank adult literacy figure, reported by AllAfrica](https://allafrica.com/stories/202609090635.html))
+- **Only 31.3% of patients** leaving eight hospital pharmacies in Kano and Kaduna knew how long to take their medicine, and 67.2% said nobody checked they understood. ([Abdu-Aguye et al., PLoS ONE 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8992974/))
 - **32.6% of elderly patients** at a geriatric centre in Ibadan weren't taking their drugs as prescribed. The most common reason they gave was falling asleep. ([Akande-Sholabi & Ogini, University of Ibadan](https://repository.ui.edu.ng/items/9e678ac7-d177-4675-8bd3-1c992fd9365d/full))
 - **25.6% of adults** with poorly controlled blood pressure at a Kano clinic missed their check-up appointments. ([Michael et al., Ghana Medical Journal](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9334959/))
 
