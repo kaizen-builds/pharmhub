@@ -1,0 +1,307 @@
+import { LANGS } from './phrases.js';
+import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO } from './rx.js';
+import { cardScript, medSentences, caption, captionHTML, escapeHTML } from './script.js';
+import { voiceFor, Player } from './voice.js';
+import { ICONS } from './icons.js';
+import { medCardHTML, mountNav, langSegHTML, highlight, toast, registerSW } from './render.js';
+
+mountNav();
+registerSW();
+
+const app = document.getElementById('app');
+const player = new Player();
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+
+function loadCard() {
+  const code = decodeURIComponent(location.hash.slice(1));
+  if (code === 'sample') return { rx: SAMPLE, sample: true };
+  if (code) {
+    const rx = decodeRx(code);
+    if (rx) { store.set('pharmhub:card', code); return { rx, sample: false }; }
+    return { rx: null, broken: true };
+  }
+  const saved = store.get('pharmhub:card');
+  if (saved) {
+    const rx = decodeRx(saved);
+    if (rx) { history.replaceState(null, '', `#${saved}`); return { rx, sample: false }; }
+  }
+  return { rx: null };
+}
+
+let state = loadCard();
+let lang = state.rx ? (store.get('pharmhub:lang') || state.rx.l) : 'en';
+let script = [];
+
+function emptyHTML(broken) {
+  return `<div class="empty">
+      <h1>${broken ? "This card link is incomplete" : 'No medicine card on this phone yet'}</h1>
+      <p>${broken ? 'Part of the link is missing. Scan the QR code on your card again, or ask your pharmacy to resend it.' : 'Scan the QR code your pharmacy gave you. The card opens here and stays on this phone.'}</p>
+      <a class="btn btn-blue" href="/p#sample">See a sample card</a>
+    </div>`;
+}
+
+function gcalLink(rx, date) {
+  const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const end = new Date(date); end.setDate(end.getDate() + 1);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `Check-up${rx.p ? ` at ${rx.p}` : ''}`,
+    dates: `${ymd(date)}/${ymd(end)}`,
+    details: 'Bring your PharmHub medicine card.',
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+function icsFile(rx, date) {
+  const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const end = new Date(date); end.setDate(end.getDate() + 1);
+  const esc = (s) => s.replace(/([,;\\])/g, '\\$1');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PharmHub//Medicine card//EN', 'BEGIN:VEVENT',
+    `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@pharmhub`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${ymd(date)}`, `DTEND;VALUE=DATE:${ymd(end)}`,
+    `SUMMARY:${esc(`Check-up${rx.p ? ` at ${rx.p}` : ''}`)}`,
+    'DESCRIPTION:Bring your PharmHub medicine card.',
+    'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY', 'DESCRIPTION:Check-up in 3 days', 'END:VALARM',
+    'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:Check-up tomorrow', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ];
+  return new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+}
+
+async function render() {
+  player.stop();
+  const { rx, sample, broken } = state;
+  if (!rx) { app.innerHTML = emptyHTML(broken); return; }
+
+  const v = await voiceFor(lang);
+  script = cardScript(rx, lang, v.text);
+  const langLabel = LANGS.find((l) => l.code === lang).label;
+
+  const meds = rx.m.map((med, i) => {
+    const first = script.findIndex((s) => s.seg === i);
+    const mine = script.filter((s) => s.seg === i);
+    return medCardHTML(med, i, mine, first);
+  }).join('');
+
+  const date = checkupDate(rx);
+  const checkupStart = script.findIndex((s) => s.seg === 'checkup');
+  const checkupCaption = date
+    ? script.filter((s) => s.seg === 'checkup').map((s, i) => `<span>${captionHTML(s, checkupStart + i)}</span>`).join(' ')
+    : '';
+  const days = date ? Math.round((date - parseISO(todayISO())) / 86400000) : 0;
+
+  let note = '';
+  if (v.recorded === 0) note = `${langLabel} recordings aren't added yet, so your phone's own voice reads this card for now.`;
+  else if (v.recorded < v.total) note = `A few words use your phone's own voice until every ${langLabel} recording is added.`;
+
+  app.innerHTML = `<div class="card-sky"><div class="card-page">
+    ${sample ? '<div class="card-head"><span class="example-tag">Example card</span></div>' : ''}
+    <div class="card-title">
+      <h1>${rx.n ? `Medicine card for ${escapeHTML(rx.n)}` : 'Your medicine card'}</h1>
+      <p>${rx.p ? `From ${escapeHTML(rx.p)}, ` : ''}given ${formatDate(parseISO(rx.i), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    </div>
+    <div class="lang-row"><span><strong>Language</strong></span>${langSegHTML(LANGS, lang)}</div>
+    <button class="listen-all" type="button" id="listen" aria-pressed="false">${ICONS.speaker}<span>Listen to everything</span></button>
+    ${note ? `<p class="voice-note">${note}</p>` : ''}
+    </div></div>
+    <div class="card-page">
+    <div class="med-list">${meds}</div>
+
+    ${date ? `<section class="panel-card" data-seg="checkup" aria-labelledby="ck-h">
+      <h2 id="ck-h">${ICONS.calendar}Next check-up</h2>
+      <div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <p>${days > 0 ? `In ${days} day${days === 1 ? '' : 's'}. ` : days === 0 ? 'Today. ' : ''}Bring this card with you.</p>
+      <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="Hear when your next check-up is" aria-pressed="false">${ICONS.play}</button><div><p>${checkupCaption}</p></div></div>
+      <div class="actions">
+        <a class="btn btn-small" href="${gcalLink(rx, date)}" target="_blank" rel="noopener">${ICONS.calendar}Add to Google Calendar</a>
+        <button class="btn btn-small btn-quiet" type="button" id="ics">${ICONS.download}Calendar file</button>
+      </div>
+    </section>` : ''}
+
+    <section class="panel-card" aria-labelledby="rem-h">
+      <h2 id="rem-h">${ICONS.bell}Reminders on this phone</h2>
+      <p>Allow notifications so PharmHub can remind you to take your medicine.</p>
+      <div class="actions">
+        <button class="btn btn-small" type="button" id="allow">${ICONS.bell}Allow reminders</button>
+        <button class="btn btn-small btn-quiet" type="button" id="test-push">Send a test reminder</button>
+      </div>
+      <p class="status" id="push-status" role="status"></p>
+    </section>
+
+    <p class="voice-note" style="margin-top:22px">PharmHub reads out what your pharmacist wrote. If anything is unclear, ask your pharmacist before you take it.</p>
+    </div>`;
+
+  wire();
+  refreshPushUI();
+}
+
+function setPlaying(btn, on) {
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (btn.id === 'listen') {
+    btn.querySelector('span').textContent = on ? 'Stop' : 'Listen to everything';
+    btn.querySelector('svg').outerHTML = on ? ICONS.pause : ICONS.speaker;
+  } else {
+    btn.innerHTML = on ? ICONS.pause : ICONS.play;
+  }
+}
+
+function stopAll() {
+  player.stop();
+  highlight(app, null);
+  app.querySelectorAll('[aria-pressed="true"].say-btn, #listen[aria-pressed="true"]').forEach((b) => setPlaying(b, false));
+  app.querySelectorAll('.speaking').forEach((el) => el.classList.remove('speaking'));
+}
+
+function markSegment(seg) {
+  app.querySelectorAll('.speaking').forEach((el) => el.classList.remove('speaking'));
+  const el = app.querySelector(`[data-seg="${seg}"]`);
+  if (el) {
+    el.classList.add('speaking');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function playRange(sentences, offset, btn) {
+  stopAll();
+  setPlaying(btn, true);
+  player.play(sentences, lang, {
+    onWords: (si, idx) => {
+      const s = offset + si;
+      highlight(app, s, idx);
+      markSegment(script[s].seg);
+    },
+    onEnd: () => stopAll(),
+  });
+}
+
+function wire() {
+  app.querySelector('.seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-lang]');
+    if (!b) return;
+    lang = b.dataset.lang;
+    store.set('pharmhub:lang', lang);
+    render();
+  });
+
+  const listen = app.querySelector('#listen');
+  listen.addEventListener('click', () => {
+    if (listen.getAttribute('aria-pressed') === 'true') { stopAll(); return; }
+    playRange(script, 0, listen);
+  });
+
+  app.querySelectorAll('[data-play-seg]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.getAttribute('aria-pressed') === 'true') { stopAll(); return; }
+      const raw = btn.dataset.playSeg;
+      const seg = raw === 'checkup' ? raw : Number(raw);
+      const first = script.findIndex((s) => s.seg === seg);
+      playRange(script.filter((s) => s.seg === seg), first, btn);
+    });
+  });
+
+  const ics = app.querySelector('#ics');
+  if (ics) {
+    ics.addEventListener('click', () => {
+      const url = URL.createObjectURL(icsFile(state.rx, checkupDate(state.rx)));
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'pharmhub-checkup.ics' });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    });
+  }
+
+  app.querySelector('#allow').addEventListener('click', allowReminders);
+  app.querySelector('#test-push').addEventListener('click', sendTest);
+}
+
+// ---------- Reminders (web push) ----------
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function pushStatus(msg, kind = '') {
+  const el = app.querySelector('#push-status');
+  if (el) { el.textContent = msg; el.className = `status ${kind}`; }
+}
+
+function b64ToBytes(b64) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+async function getSubscription(create) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) {
+    const res = await fetch('/api/vapid');
+    if (!res.ok) throw new Error('Reminders aren\'t set up on the server yet.');
+    const { publicKey } = await res.json();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+  }
+  return sub;
+}
+
+async function refreshPushUI() {
+  const allow = app.querySelector('#allow');
+  if (!allow) return;
+  if (!pushSupported()) {
+    allow.disabled = true;
+    app.querySelector('#test-push').disabled = true;
+    pushStatus("This browser can't show reminders. On iPhone, add PharmHub to your Home Screen first, then open it from there.", 'err');
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    const sub = await getSubscription(false).catch(() => null);
+    if (sub) {
+      allow.innerHTML = `${ICONS.check}Reminders allowed`;
+      allow.disabled = true;
+    }
+  } else if (Notification.permission === 'denied') {
+    pushStatus('Notifications are blocked for this site. Turn them on in your browser settings to get reminders.', 'err');
+  }
+}
+
+async function allowReminders() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { pushStatus('Notifications were not allowed, so reminders are off.', 'err'); return; }
+    await getSubscription(true);
+    pushStatus('Reminders are allowed on this phone.', 'ok');
+    refreshPushUI();
+  } catch (err) {
+    pushStatus(err.message || 'Could not turn on reminders.', 'err');
+  }
+}
+
+async function sendTest() {
+  if (!pushSupported()) return;
+  try {
+    if (Notification.permission !== 'granted') {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { pushStatus('Allow notifications first to get a test reminder.', 'err'); return; }
+    }
+    const sub = await getSubscription(true);
+    const v = await voiceFor(lang);
+    const med = state.rx.m[0];
+    const body = caption(medSentences(med, lang, v.text)[0]);
+    pushStatus('Sending a test reminder…');
+    const res = await fetch('/api/test-push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON(), title: `Time for ${med.d}`, body, url: `/p${location.hash}`, delay: 4 }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'The reminder could not be sent.');
+    pushStatus('Test reminder sent. It should pop up in a few seconds.', 'ok');
+    toast('Test reminder sent');
+  } catch (err) {
+    pushStatus(err.message || 'The reminder could not be sent.', 'err');
+  }
+}
+
+addEventListener('hashchange', () => { state = loadCard(); if (state.rx) lang = store.get('pharmhub:lang') || state.rx.l; render(); });
+render();

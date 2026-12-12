@@ -1,0 +1,210 @@
+<p align="center">
+  <img src="public/icons/mark.svg" width="96" alt="PharmHub logo: a coral and white pill">
+</p>
+
+<h1 align="center">PharmHub</h1>
+
+<p align="center"><strong>Medicine that tells you how to take it.</strong><br>
+A pharmacist fills one short form. The patient scans a card and hears exactly how to take each medicine in Pidgin, Igbo, Yorùbá, Hausa or English.</p>
+
+<p align="center">
+  <a href="https://pharmhub.vercel.app">Live site</a> |
+  <a href="https://pharmhub.vercel.app/p#sample">Hear a sample card</a> |
+  <a href="https://pharmhub.vercel.app/pharmacist">Make a card</a> |
+  <a href="https://pharmhub.vercel.app/studio">Voice studio</a>
+</p>
+
+![PharmHub: medicine that tells you how to take it](public/icons/og.png)
+
+Built for **Zura Hack: Beta Edition** (7–20 December 2026).
+
+---
+
+## The problem
+
+In most Nigerian pharmacies, the instructions for a medicine are a few words of shorthand on a small envelope: `1 cap tds × 5/7, p.c.` That only works if the patient can read it, understands it, and still remembers it at 9pm three weeks later.
+
+- **About 3 in 10 Nigerian adults can't read or write.** For them, an English label is a guess. ([World Bank adult literacy figure, reported by AllAfrica](https://allafrica.com/stories/202609090635.html))
+- **32.6% of elderly patients** at a geriatric centre in Ibadan weren't taking their drugs as prescribed. The most common reason they gave was falling asleep. ([Akande-Sholabi & Ogini, University of Ibadan](https://repository.ui.edu.ng/items/9e678ac7-d177-4675-8bd3-1c992fd9365d/full))
+- **25.6% of adults** with poorly controlled blood pressure at a Kano clinic missed their check-up appointments. ([Michael et al., Ghana Medical Journal](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9334959/))
+
+Wrong doses, antibiotics stopped halfway, and missed check-ups all start with the same gap: the instructions never really reached the patient.
+
+## What PharmHub does
+
+1. **The pharmacist fills one short form** at the counter: the medicine, how many, which times of day, before or after food, for how long, any warning, and the next check-up.
+2. **The patient gets a QR card**, printed for the drug bag or sent on WhatsApp, in the language they understand best.
+3. **The patient scans it and hears it.** Every medicine is read out word by word, with the words highlighted as they're spoken, a picture of the day (morning, afternoon, night, one pill drawn for every pill to take), and the next check-up date with one tap to add it to their calendar.
+
+No app to install, no account, and no prescription data stored on a server.
+
+## One instruction, five languages
+
+The same Amoxicillin card, as PharmHub says it:
+
+| Language | What the patient hears |
+| --- | --- |
+| English | Take one capsule in the morning, in the afternoon and at night, after food. Do this for five days. Finish all of it, even if you feel better. |
+| Pidgin | Take one capsule for morning, for afternoon and for night, after you don chop. Do am for five days. Finish all of am, even if you don dey feel better. |
+| Igbo | Ṅụọ otu kapsul n'ụtụtụ, n'ehihie na n'abalị, mgbe i richara nri. Mee nke a ruo ụbọchị ise. Ṅụchaa ya niile, ọ bụrụgodị na ahụ adịla gị mma. |
+| Yorùbá | Lo kápúsù kan ní àárọ̀, ní ọ̀sán àti ní alẹ́, lẹ́yìn tí o bá jẹun. Ṣe èyí fún ọjọ́ márùn-ún. Lo gbogbo rẹ̀ tán, bí ara rẹ bá tilẹ̀ ti yá. |
+| Hausa | Sha kafsul ɗaya da safe, da rana da kuma da dare, bayan ka ci abinci. Ka yi haka har kwana biyar. Ka shanye duka, ko da ka ji sauƙi. |
+
+> The Pidgin, Igbo, Yorùbá and Hausa lines are drafts that native speakers check and correct in the Voice studio. A speaker's correction replaces the draft everywhere.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Pharmacist fills the form<br>/pharmacist"] --> B["Card link + QR code"]
+  B -->|printed or sent on WhatsApp| C["Patient scans"]
+  C --> D["Card opens in the browser<br>/p#card"]
+  D --> E["Hears each medicine<br>in their language"]
+  D --> F["Check-up date<br>+ calendar"]
+  D --> G["Reminders<br>on the phone"]
+```
+
+### The prescription lives in the link
+
+The whole card is encoded into the part of the link after `#` (compact JSON, base64url). Browsers never send that part to the server, so PharmHub has **no patient database** and never receives a prescription. Once opened, the card is saved on the phone and works **offline** through a service worker.
+
+### Real voices, built from about 45 phrases
+
+Machine translation and robot voices aren't good enough for medicine in Igbo or Hausa. Instead, each instruction is assembled from about 45 short recorded phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. A native speaker records them once, and PharmHub can then say any prescription the form can produce.
+
+Each language keeps its own word order. English and Pidgin put the number first ("two tablets"). Igbo puts it after the noun ("mkpụrụ ọgwụ abụọ") except for one and half. Yorùbá and Hausa put it after the noun ("ƙwaya biyu") except for half.
+
+For every phrase, playback uses the first voice available:
+
+1. a recording made in the Voice studio on that phone,
+2. a recording shipped with the site (`public/audio/<lang>/`),
+3. the phone's own text-to-speech, until a real recording exists.
+
+The pharmacist sets every dose. PharmHub only says what they entered; it never generates medical advice.
+
+### Reminders
+
+Patients can allow notifications on their card. PharmHub uses standard Web Push (VAPID) through the `web-push` library, so it works on Android and on iPhones where the card has been added to the home screen. Test reminders work today; reminders sent automatically at each dose time are the next step (see [What's next](#whats-next)).
+
+## Features
+
+- **Pharmacist form** with a live preview of what the patient will see, quick toggles for dose, times and warnings, and a drug-name list
+- **QR code, WhatsApp share, copy link and a printable card** for the drug bag
+- **Talking patient card** with word-by-word highlighting, a "Listen to everything" button and per-medicine playback
+- **Picture schedule**: morning, afternoon and night, colour-coded, with one pill drawn for every pill to take
+- **Check-up date** read aloud, with Google Calendar and `.ics` calendar file options
+- **Five languages**: English, Nigerian Pidgin, Igbo, Yorùbá and Hausa
+- **Voice studio**: record each phrase in the browser, correct any line, auto-advance, space bar to record, and download everything as a zip with a manifest
+- **Works offline**, installs to the home screen (PWA), with no account and no tracking
+
+## Project structure
+
+```
+pharmhub/
+├── api/                    Vercel Functions
+│   ├── vapid.js            public key browsers need to subscribe to reminders
+│   ├── test-push.js        sends one reminder to the phone that asked for it
+│   └── reminders.js        scheduled job (runs from vercel.json)
+├── public/                 the whole site, no build step
+│   ├── index.html          landing page
+│   ├── pharmacist.html     the form at the counter
+│   ├── p.html              the patient card (/p#<card>)
+│   ├── studio.html         voice studio
+│   ├── sw.js               service worker (offline cards, notifications)
+│   ├── audio/<lang>/       recorded phrases + manifest.json per language
+│   ├── css/app.css         design system and all page styles
+│   └── js/
+│       ├── phrases.js      every phrase in all five languages
+│       ├── script.js       turns a prescription into spoken sentences
+│       ├── voice.js        recording → shipped clip → text-to-speech player
+│       ├── rx.js           encodes, decodes and validates cards
+│       ├── render.js       shared card markup and navigation
+│       ├── card.js         patient card page
+│       ├── pharmacist.js   pharmacist form
+│       ├── studio.js       voice studio
+│       ├── landing.js      landing page demos
+│       ├── icons.js        icons and the pill logo
+│       ├── clouds.js       the SVG clouds
+│       └── idb.js          IndexedDB storage for studio recordings
+├── scripts/serve.mjs       local preview server
+├── package.json
+└── vercel.json             clean URLs, headers, cron
+```
+
+## Run it locally
+
+You need Node.js 22.
+
+```bash
+git clone https://github.com/kaizen-builds/pharmhub.git
+cd pharmhub
+npm install
+npm start            # http://localhost:4173
+```
+
+`npm start` serves the site with clean URLs, which is all you need for the form, the cards and the voice studio. To try reminders locally as well, run the API with the Vercel CLI:
+
+```bash
+npx vercel dev
+```
+
+## Deploy your own
+
+1. Fork this repo and import it on [Vercel](https://vercel.com/new). Leave the framework as **Other**; there's no build command, and the site is served from `public/`.
+2. Create reminder keys:
+   ```bash
+   npm run vapid
+   ```
+3. Add these environment variables in the Vercel project settings:
+
+   | Name | What it's for |
+   | --- | --- |
+   | `VAPID_PUBLIC_KEY` | Public key from step 2 |
+   | `VAPID_PRIVATE_KEY` | Private key from step 2 (mark it sensitive) |
+   | `VAPID_SUBJECT` | Your site URL, e.g. `https://pharmhub.vercel.app` |
+   | `CRON_SECRET` | Any long random string; protects `/api/reminders` |
+
+4. Redeploy. The cards, form and studio work without the variables; only reminders need them.
+
+On Vercel's free Hobby plan, cron jobs run at most once a day, so `vercel.json` schedules `/api/reminders` daily. To run it more often for free, call it from a service such as [cron-job.org](https://cron-job.org) with the header `Authorization: Bearer <CRON_SECRET>`.
+
+## Adding real voices
+
+1. Open `/studio` and pick a language.
+2. Record each phrase. If a line isn't how you'd say it, correct the words first, and your version is used on every card.
+3. Tap **Download** to get a zip of the recordings with a `manifest.json`.
+4. Copy the files into `public/audio/<lang>/` and deploy. Every phone now hears that voice.
+
+Recordings made in the studio also play straight away on cards opened on the same phone, which is handy for checking them before you ship.
+
+## Privacy and safety
+
+- **No prescription leaves the phone.** The card data sits after `#` in the link, which browsers don't send to servers. There's no database of patients or prescriptions.
+- **Reminder subscriptions** are sent to the server only to deliver a notification and aren't stored.
+- **No medical advice.** PharmHub reads out exactly what the pharmacist entered. Every card tells the patient to ask their pharmacist if anything is unclear.
+- **Input is validated** when a card is decoded, so a tampered link can't inject markup or impossible doses.
+
+## What's next
+
+- **Scheduled dose reminders**: store each card's schedule with its push subscription and send a nudge at every dose time, in the patient's language
+- **Native-speaker recordings** for all five languages, shipped with the site
+- **More languages**, such as Tiv, Efik, Kanuri and Ijaw, using the same phrase set
+- **Refill and check-up nudges** a few days before the date
+- **SMS or voice-call fallback** for patients without smartphones
+
+## Built with
+
+- **Plain HTML, CSS and JavaScript modules**: no framework and no build step, so the card loads fast on cheap Android phones and slow networks
+- **[Vercel](https://vercel.com)**: hosting, Functions for the API, and Cron Jobs
+- **[web-push](https://github.com/web-push-libs/web-push)**: Web Push notifications with VAPID
+- **[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)**: QR codes for the patient cards (from cdnjs)
+- **[JSZip](https://stuk.github.io/jszip/)**: zipping studio recordings for download (from cdnjs)
+- **Web Speech API, MediaRecorder, IndexedDB, Service Workers and the Push API**: built into the browser
+- **[Inter](https://rsms.me/inter/) and [Kalam](https://fonts.google.com/specimen/Kalam)** from Google Fonts
+- **[Claude](https://claude.ai) by Anthropic**: AI pair programmer for research, design and code during the hackathon
+
+All code in this repository was written during Zura Hack: Beta Edition, 7–20 December 2026.
+
+## Disclaimer
+
+PharmHub reads out what the pharmacist wrote. It isn't a medical device and doesn't give medical advice. The sample card is an example only. Always follow your pharmacist's or doctor's instructions.

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PharmHub: medicine instructions your patients can hear</title>
+  <meta name="description" content="Pharmacists fill one short form. Patients scan a card and hear how to take each medicine in Pidgin, Igbo, Yorùbá, Hausa or English.">
+  <meta name="theme-color" content="#0A7CFF">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:title" content="PharmHub: medicine instructions your patients can hear">
+  <meta property="og:description" content="Scan a card and hear how to take your medicine in Pidgin, Igbo, Yorùbá, Hausa or English.">
+  <meta property="og:image" content="/icons/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Kalam:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header id="site-head"></header>
+
+  <main>
+    <section class="sky" aria-labelledby="hero-h">
+      <span id="cloud-c3"></span><span id="cloud-c5"></span>
+      <div class="wrap">
+        <span class="badge"><b>New</b>Now speaks Yorùbá and Hausa</span>
+        <h1 id="hero-h">Medicine that tells you how to take it.</h1>
+        <p class="sub">Pharmacists fill one short form. Patients scan a card and hear exactly how to take each medicine, in Pidgin, Igbo, Yorùbá, Hausa or English.</p>
+        <div class="ctas">
+          <a class="btn btn-white" href="/pharmacist">Make a patient card</a>
+          <a class="btn btn-glass" href="/p#sample">Hear a sample card</a>
+        </div>
+      </div>
+      <div class="phones">
+        <div class="phone left" aria-label="A phone lock screen showing a PharmHub reminder">
+          <div class="phone-screen lock">
+            <div class="status-bar"><span>8:00</span><span>5G</span></div>
+            <div class="time">8:00</div>
+            <div class="date" id="lock-date"></div>
+            <div id="notifs"></div>
+          </div>
+        </div>
+        <div class="phone right" aria-label="An example patient card">
+          <div class="phone-screen" id="phone-screen"></div>
+        </div>
+        <span id="cloud-c1"></span><span id="cloud-c2"></span><span id="cloud-c4"></span>
+      </div>
+    </section>
+
+    <section class="section" id="languages" aria-labelledby="lang-h">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker"><span class="dot"></span>Five languages</span>
+          <h2 id="lang-h">Spoken the way your patients speak at home.</h2>
+          <p>Every line is recorded by a native speaker, not machine-translated. Tap one to hear the same instruction.</p>
+        </div>
+        <div class="lang-grid" id="lang-grid"></div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" aria-labelledby="feat-h">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker"><span class="dot"></span>What's on the card</span>
+          <h2 id="feat-h">Clear instructions. Fewer missed doses.</h2>
+        </div>
+        <div class="bento">
+          <article class="tile span-2">
+            <h3>Pharmacy shorthand, said out loud</h3>
+            <p>"1 cap tds × 5/7, p.c." makes sense to a pharmacist. PharmHub turns it into plain words the patient can hear.</p>
+            <div class="art decode">
+              <div class="envelope" aria-label="A handwritten dispensing envelope">
+                <div class="printed"><span>Dispensing envelope</span><span>Keep away from children</span></div>
+                <div class="field-line"><span>Medicine</span><span class="rx-line">Amoxicillin 500mg</span></div>
+                <div class="field-line"><span>Dose</span><span class="rx-line">i cap <span class="mark">tds</span> × <span class="mark">5/7</span></span></div>
+                <div class="field-line"><span>Notes</span><span class="rx-line"><span class="mark">p.c.</span>, complete course</span></div>
+              </div>
+              <div class="decode-list">
+                <div class="decode-row"><b>tds</b><span>Morning, afternoon and night</span></div>
+                <div class="decode-row"><b>5/7</b><span>For five days</span></div>
+                <div class="decode-row"><b>p.c.</b><span>After food</span></div>
+              </div>
+            </div>
+          </article>
+          <article class="tile blue">
+            <h3>A day anyone can read</h3>
+            <p>Morning, afternoon and night, with one pill drawn for every pill to take.</p>
+            <div class="art" id="strip-art"></div>
+          </article>
+          <article class="tile">
+            <h3>A nudge at dose time</h3>
+            <p>Reminders pop up on the patient's phone, or on a family member's.</p>
+            <div class="art" id="notif-art"></div>
+          </article>
+          <article class="tile">
+            <h3>No missed check-ups</h3>
+            <p>The next visit date, read out loud, with one tap to add it to the calendar.</p>
+            <div class="art"><div class="mini-cal" id="cal-art"></div></div>
+          </article>
+          <article class="tile">
+            <h3>No app. Works offline.</h3>
+            <p>Print the QR card or send it on WhatsApp. Once opened, it stays on the phone.</p>
+            <div class="art qr-art"><div class="qr-fake" aria-hidden="true"></div><strong>Scan to hear your medicine</strong></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" aria-labelledby="why-h">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker"><span class="dot"></span>Why it matters</span>
+          <h2 id="why-h">A label only works if the patient can read it.</h2>
+          <p>And the instructions only work if they remember them at 9pm, three weeks later.</p>
+        </div>
+        <ul class="evidence">
+          <li>
+            <div class="figure">3 in 10</div>
+            <p>Nigerian adults can't read or write. For them, an English label is a guess.</p>
+            <cite>World Bank adult literacy rate, via <a href="https://allafrica.com/stories/202609090635.html" rel="noopener" target="_blank">AllAfrica, Sept 2026</a></cite>
+          </li>
+          <li>
+            <div class="figure">1 in 3</div>
+            <p>elderly patients at a geriatric centre in Ibadan weren't taking their drugs as prescribed. The top reason: they slept off.</p>
+            <cite>Akande-Sholabi &amp; Ogini, <a href="https://repository.ui.edu.ng/items/9e678ac7-d177-4675-8bd3-1c992fd9365d/full" rel="noopener" target="_blank">University of Ibadan</a></cite>
+          </li>
+          <li>
+            <div class="figure">1 in 4</div>
+            <p>adults with poorly controlled blood pressure at a Kano clinic missed their check-up appointments.</p>
+            <cite>Michael et al., <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9334959/" rel="noopener" target="_blank">Ghana Medical Journal</a></cite>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="how" style="padding-top:0" aria-labelledby="how-h">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker"><span class="dot"></span>How it works</span>
+          <h2 id="how-h">Three steps at the counter.</h2>
+          <p>Nothing to install for the pharmacy or the patient.</p>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <span class="num">01</span>
+            <h3>Fill one short form</h3>
+            <p>Pick the medicine, how many, which times of day and for how long. Add the next check-up.</p>
+            <div class="art form-art" aria-hidden="true">
+              <div class="r"><span class="chip">Amlodipine 5 mg</span></div>
+              <div class="r"><span class="chip b">1 tablet</span><span class="chip m">Morning</span><span class="chip n">Night</span></div>
+              <div class="r"><span class="chip">After food</span><span class="chip">Every day</span></div>
+            </div>
+          </li>
+          <li class="step">
+            <span class="num">02</span>
+            <h3>Hand over a QR card</h3>
+            <p>Print it for the drug bag or send it on WhatsApp in the patient's language.</p>
+            <div class="art qr-art" aria-hidden="true"><div class="qr-fake"></div><strong>Medicine card for Mama Chioma</strong></div>
+          </li>
+          <li class="step">
+            <span class="num">03</span>
+            <h3>The patient hears it</h3>
+            <p>Every medicine, read out word by word, with the next check-up at the end.</p>
+            <div class="art" id="step-say" aria-hidden="true"></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" aria-labelledby="voice-h">
+      <div class="wrap">
+        <div class="voices">
+          <div>
+            <h2 id="voice-h">Recorded by real Nigerian voices.</h2>
+            <p>Native speakers record about 45 short phrases once, right in the browser. PharmHub joins them into any instruction. No machine translation, and every dose comes from the pharmacist.</p>
+            <a class="btn btn-white" href="/studio">Open the voice studio</a>
+            <div class="voice-chips"><span>English</span><span>Pidgin</span><span>Igbo</span><span>Yorùbá</span><span>Hausa</span></div>
+          </div>
+          <div class="wave" id="wave" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" aria-labelledby="faq-h">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker"><span class="dot"></span>Questions</span>
+          <h2 id="faq-h">Good questions. Clear answers.</h2>
+        </div>
+        <div class="faq">
+          <details open><summary>Does PharmHub give medical advice?</summary><p>No. It reads out exactly what the pharmacist entered: the medicine, how many, when and for how long. If anything is unclear, the patient should ask their pharmacist.</p></details>
+          <details><summary>Does the patient need to download an app?</summary><p>No. The card opens in the phone's browser from the QR code or a WhatsApp link. On Android, it can be added to the home screen like an app.</p></details>
+          <details><summary>Which languages does it speak?</summary><p>English, Nigerian Pidgin, Igbo, Yorùbá and Hausa. Any phrase that hasn't been recorded yet is read by the phone's own voice until a native speaker records it.</p></details>
+          <details><summary>Where is the patient's information stored?</summary><p>Inside the card link itself, after the # sign. Browsers don't send that part of a link to our server, so we never receive the prescription.</p></details>
+          <details><summary>Does it work without data?</summary><p>Yes, once the card has been opened. It's saved on the phone, so the patient can listen again later without an internet connection.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0">
+      <div class="wrap">
+        <div class="closing">
+          <span id="cloud-k1"></span><span id="cloud-k2"></span>
+          <h2>Give your next patient a card that talks.</h2>
+          <p>Try it with a real prescription. It takes about a minute.</p>
+          <div class="ctas">
+            <a class="btn btn-white" href="/pharmacist">Make a patient card</a>
+            <a class="btn btn-glass" href="/p#sample">Hear a sample card</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="foot-cols">
+        <div>
+          <span id="brand-foot"></span>
+          <p class="small">Medicine instructions patients can hear. PharmHub reads out what the pharmacist wrote and doesn't give medical advice.</p>
+        </div>
+        <div>
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/pharmacist">Make a patient card</a></li>
+            <li><a href="/p#sample">Sample card</a></li>
+            <li><a href="/studio">Voice studio</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Languages</h3>
+          <ul><li>English</li><li>Nigerian Pidgin</li><li>Igbo</li><li>Yorùbá</li><li>Hausa</li></ul>
+        </div>
+        <div>
+          <h3>Built for</h3>
+          <p class="small" style="margin-top:0">Zura Hack: Beta Edition, December 2026.</p>
+          <p class="small">Figures on this page link to their sources.</p>
+        </div>
+      </div>
+    </div>
+    <div class="wrap"><svg class="giant" viewBox="0 0 1000 200" aria-hidden="true"><text x="0" y="178" font-size="236" textLength="1000" lengthAdjust="spacingAndGlyphs">PharmHub</text></svg></div>
+    <div class="wrap foot-base"><span>© 2026 PharmHub</span><span>Built for Nigerian pharmacies</span></div>
+  </footer>
+
+  <script type="module" src="/js/landing.js"></script>
+</body>
+</html>
