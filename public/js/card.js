@@ -78,6 +78,57 @@ function icsFile(rx, date) {
   return new Blob([lines.join('\r\n')], { type: 'text/calendar' });
 }
 
+// ---------- Dose reminder schedule ----------
+const SLOT_INFO = {
+  m: { icon: 'morning', label: 'Morning', time: '08:00' },
+  a: { icon: 'afternoon', label: 'Afternoon', time: '14:00' },
+  n: { icon: 'night', label: 'Night', time: '20:00' },
+};
+const REMINDER_TEXT = {
+  en: { title: 'Time for your medicine', m: 'Your morning medicine.', a: 'Your afternoon medicine.', n: 'Your night medicine.', tap: 'Tap to hear how to take it.' },
+  pcm: { title: 'Time don reach to take your medicine', m: 'Your morning medicine.', a: 'Your afternoon medicine.', n: 'Your night medicine.', tap: 'Touch am make you hear how to take am.' },
+  ig: { title: 'Oge iji ṅụọ ọgwụ gị eruola', m: 'Ọgwụ ụtụtụ gị.', a: 'Ọgwụ ehihie gị.', n: 'Ọgwụ abalị gị.', tap: 'Pịa ebe a ka ị nụ otú ị ga-esi aṅụ ya.' },
+  yo: { title: 'Àkókò ti tó láti lo òògùn rẹ', m: 'Òògùn àárọ̀ rẹ.', a: 'Òògùn ọ̀sán rẹ.', n: 'Òògùn alẹ́ rẹ.', tap: 'Tẹ ibí láti gbọ́ bí o ṣe máa lò ó.' },
+  ha: { title: 'Lokacin shan maganinka ya yi', m: 'Maganinka na safe.', a: 'Maganinka na rana.', n: 'Maganinka na dare.', tap: 'Taɓa nan don jin yadda za ka sha shi.' },
+};
+const usedSlots = (rx) => ['m', 'a', 'n'].filter((k) => rx.m.some((med) => med.t.includes(k)));
+
+function reminderState() {
+  try { return JSON.parse(store.get('pharmhub:reminders') || '{}'); } catch { return {}; }
+}
+const remindersOnHere = () => { const st = reminderState(); return Boolean(st.on && st.card === location.hash); };
+function reminderTimes() {
+  const saved = reminderState().times || {};
+  return { m: saved.m || SLOT_INFO.m.time, a: saved.a || SLOT_INFO.a.time, n: saved.n || SLOT_INFO.n.time };
+}
+
+// Last day each time of day is needed: the longest course among its medicines.
+function lastDay(rx, slot) {
+  const start = parseISO(rx.i);
+  let last = null;
+  for (const med of rx.m.filter((m) => m.t.includes(slot))) {
+    const end = new Date(start);
+    end.setDate(end.getDate() + (med.x === 0 ? 90 : med.x - 1));
+    if (!last || end > last) last = end;
+  }
+  return last;
+}
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const prettyTime = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+function slotBanner(rx) {
+  const slot = new URLSearchParams(location.search).get('slot');
+  if (!SLOT_INFO[slot]) return '';
+  const meds = rx.m.filter((m) => m.t.includes(slot));
+  if (!meds.length) return '';
+  return `<section class="slot-banner ${slot}" aria-labelledby="sb-h">
+    <span class="slot-banner-icon">${ICONS[SLOT_INFO[slot].icon]}</span>
+    <div><h2 id="sb-h">Time for your ${SLOT_INFO[slot].label.toLowerCase()} medicine</h2>
+    <p>${meds.map((m) => escapeHTML(m.d)).join(', ')}</p></div>
+    <button class="say-btn" type="button" id="slot-listen" aria-pressed="false">${ICONS.play}<span>Listen</span></button>
+  </section>`;
+}
+
 async function render() {
   player.stop();
   const { rx, sample, broken } = state;
@@ -119,6 +170,7 @@ async function render() {
     ${note ? `<p class="voice-note">${note}</p>` : ''}
     </div></div>
     <div class="card-page">
+    ${slotBanner(rx)}
     <div class="med-list">${meds}</div>
 
     ${date ? `<section class="panel-card" data-seg="checkup" aria-labelledby="ck-h">
@@ -133,10 +185,12 @@ async function render() {
     </section>` : ''}
 
     <section class="panel-card" aria-labelledby="rem-h">
-      <h2 id="rem-h">${ICONS.bell}Reminders on this phone</h2>
-      <p>Allow notifications so PharmHub can remind you to take your medicine.</p>
+      <h2 id="rem-h">${ICONS.bell}Dose reminders</h2>
+      <p>Get a nudge on this phone at each dose time, in ${langLabel}. Change the times to fit your day.</p>
+      <div class="rem-times">${usedSlots(rx).map((k) => `<label class="rem-time ${k}"><span>${ICONS[SLOT_INFO[k].icon]}${SLOT_INFO[k].label}</span><input type="time" data-slot="${k}" value="${reminderTimes()[k]}" required></label>`).join('')}</div>
       <div class="actions">
-        <button class="btn btn-small" type="button" id="allow">${ICONS.bell}Allow reminders</button>
+        <button class="btn btn-blue" type="button" id="rem-on">${ICONS.bell}${remindersOnHere() ? 'Save new times' : 'Turn on reminders'}</button>
+        ${remindersOnHere() ? '<button class="btn btn-quiet" type="button" id="rem-off">Turn off</button>' : ''}
         <button class="btn btn-small btn-quiet" type="button" id="test-push">Send a test reminder</button>
       </div>
       <p class="status" id="push-status" role="status"></p>
@@ -176,12 +230,13 @@ function markSegment(seg) {
   }
 }
 
+// offset: index of the first sentence in the script, or a list of script indexes
 function playRange(sentences, offset, btn) {
   stopAll();
   setPlaying(btn, true);
   player.play(sentences, lang, {
     onWords: (si, idx) => {
-      const s = offset + si;
+      const s = Array.isArray(offset) ? offset[si] : offset + si;
       highlight(app, s, idx);
       markSegment(script[s].seg);
     },
@@ -232,8 +287,20 @@ function wire() {
     });
   }
 
-  app.querySelector('#allow').addEventListener('click', allowReminders);
+  app.querySelector('#rem-on').addEventListener('click', turnOnReminders);
+  app.querySelector('#rem-off')?.addEventListener('click', turnOffReminders);
   app.querySelector('#test-push').addEventListener('click', sendTest);
+
+  const slotListen = app.querySelector('#slot-listen');
+  if (slotListen) {
+    const slot = new URLSearchParams(location.search).get('slot');
+    slotListen.addEventListener('click', () => {
+      if (slotListen.getAttribute('aria-pressed') === 'true') { stopAll(); return; }
+      const segs = state.rx.m.map((m, i) => (m.t.includes(slot) ? i : -1)).filter((i) => i >= 0);
+      const lines = script.filter((s) => segs.includes(s.seg));
+      playRange(lines, lines.map((l) => script.indexOf(l)), slotListen);
+    });
+  }
 }
 
 // ---------- Reminders (web push) ----------
@@ -263,34 +330,74 @@ async function getSubscription(create) {
 }
 
 async function refreshPushUI() {
-  const allow = app.querySelector('#allow');
-  if (!allow) return;
+  const on = app.querySelector('#rem-on');
+  if (!on) return;
   if (!pushSupported()) {
-    allow.disabled = true;
+    on.disabled = true;
     app.querySelector('#test-push').disabled = true;
     pushStatus("This browser can't show reminders. On iPhone, add PharmHub to your Home Screen first, then open it from there.", 'err');
     return;
   }
-  if (Notification.permission === 'granted') {
-    const sub = await getSubscription(false).catch(() => null);
-    if (sub) {
-      allow.innerHTML = `${ICONS.check}Reminders allowed`;
-      allow.disabled = true;
-    }
-  } else if (Notification.permission === 'denied') {
+  if (Notification.permission === 'denied') {
     pushStatus('Notifications are blocked for this site. Turn them on in your browser settings to get reminders.', 'err');
+    return;
+  }
+  const st = reminderState();
+  if (st.on && st.card === location.hash) {
+    const times = usedSlots(state.rx).map((k) => prettyTime(reminderTimes()[k])).join(', ');
+    pushStatus(`Reminders are on: ${times}.`, 'ok');
   }
 }
 
-async function allowReminders() {
+async function turnOnReminders() {
+  const btn = app.querySelector('#rem-on');
   try {
+    if (!pushSupported()) return;
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { pushStatus('Notifications were not allowed, so reminders are off.', 'err'); return; }
-    await getSubscription(true);
-    pushStatus('Reminders are allowed on this phone.', 'ok');
-    refreshPushUI();
+    btn.disabled = true;
+    pushStatus('Turning on reminders…');
+    const sub = await getSubscription(true);
+    const rx = state.rx;
+    const text = REMINDER_TEXT[lang] || REMINDER_TEXT.en;
+    const times = { ...reminderTimes() };
+    app.querySelectorAll('.rem-times input[data-slot]').forEach((input) => { if (input.value) times[input.dataset.slot] = input.value; });
+    const slots = {};
+    for (const k of usedSlots(rx)) {
+      slots[k] = { time: times[k], until: iso(lastDay(rx, k)), title: text.title, body: `${text[k]} ${text.tap}` };
+    }
+    const res = await fetch('/api/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON(), tz: new Date().getTimezoneOffset(), start: rx.i, slots }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Reminders could not be turned on.');
+    store.set('pharmhub:reminders', JSON.stringify({ on: true, times, card: location.hash }));
+    const last = Object.values(slots).map((x) => x.until).sort().pop();
+    toast('Reminders are on');
+    await render();
+    const list = Object.values(slots).map((x) => prettyTime(x.time)).join(', ');
+    const ongoing = rx.m.some((m) => m.x === 0);
+    pushStatus(`Reminders are on: ${list}${ongoing ? '.' : `, until ${formatDate(parseISO(last), { day: 'numeric', month: 'long' })}.`}`, 'ok');
   } catch (err) {
-    pushStatus(err.message || 'Could not turn on reminders.', 'err');
+    if (btn) btn.disabled = false;
+    pushStatus(err.message || 'Reminders could not be turned on.', 'err');
+  }
+}
+
+async function turnOffReminders() {
+  try {
+    const sub = await getSubscription(false);
+    if (sub) {
+      await fetch('/api/schedule', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+    }
+    store.set('pharmhub:reminders', JSON.stringify({ on: false, times: reminderTimes() }));
+    toast('Reminders are off');
+    await render();
+    pushStatus('Reminders are off on this phone.');
+  } catch (err) {
+    pushStatus(err.message || 'Reminders could not be turned off.', 'err');
   }
 }
 

@@ -507,3 +507,22 @@ fieldset.field { border: 0; padding: 0; margin: 0 0 16px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Dose reminders ---------- */
+.rem-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+.rem-time { display: grid; gap: 6px; padding: 12px; min-width: 0; border-radius: var(--r-md); font-weight: 700; }
+.rem-time span { display: inline-flex; align-items: center; gap: 8px; }
+.rem-time svg { width: 22px; height: 22px; }
+.rem-time input { min-height: 50px; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; padding: 0 10px; font-size: 1.05rem; font-weight: 700; width: 100%; min-width: 0; }
+.rem-time.m { background: var(--morning-soft); } .rem-time.m svg { color: var(--morning); }
+.rem-time.a { background: var(--afternoon-soft); } .rem-time.a svg { color: var(--afternoon); }
+.rem-time.n { background: var(--night-soft); } .rem-time.n svg { color: var(--night); }
+.slot-banner { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; margin-top: 18px; padding: 18px; border-radius: var(--r-lg); box-shadow: 0 0 0 3px var(--blue), var(--shadow); background: var(--card); }
+.slot-banner h2 { font-size: 1.3rem; letter-spacing: -.02em; }
+.slot-banner p { color: var(--ink-2); margin-top: 2px; font-weight: 600; }
+.slot-banner .say-btn { grid-column: 1 / -1; justify-self: start; }
+.slot-banner-icon { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; }
+.slot-banner-icon svg { width: 30px; height: 30px; }
+.slot-banner.m .slot-banner-icon { background: var(--morning-soft); color: var(--morning); }
+.slot-banner.a .slot-banner-icon { background: var(--afternoon-soft); color: var(--afternoon); }
+.slot-banner.n .slot-banner-icon { background: var(--night-soft); color: var(--night); }

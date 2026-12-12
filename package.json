@@ -12,6 +12,7 @@
     "node": "22.x"
   },
   "dependencies": {
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "@vercel/blob": "^2.0.0"
   }
 }
