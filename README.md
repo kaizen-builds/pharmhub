@@ -70,7 +70,7 @@ The whole card is encoded into the part of the link after `#` (compact JSON, bas
 
 ### Nigerian voices, built from about 45 phrases
 
-A phone's built-in voice reads Igbo, Yorùbá and Hausa as if they were English, which is useless for medicine. Instead, each instruction is assembled from about 45 short phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. The shipped voices were generated once with a Nigerian voice on ElevenLabs (`eleven_v3`), then cut into one clip per phrase by `scripts/import_voices.py`. A native speaker can re-record any phrase in the Voice studio, and their recording replaces the generated one.
+A phone's built-in voice reads Igbo, Yorùbá and Hausa as if they were English, which is useless for medicine. Instead, each instruction is assembled from about 45 short phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. The shipped voices are 225 clips (45 per language) generated once with [Spitch](https://spitch.app), a Nigerian speech API: Lina for English, Ufoma for Pidgin, Obinna for Igbo, Femi for Yorùbá and Amina for Hausa. Each phrase is generated on its own, trimmed and loudness-matched, so the clips can be stitched into any instruction. A native speaker can re-record any phrase in the Voice studio, and their recording replaces the generated one.
 
 Each language keeps its own word order. English and Pidgin put the number first ("two tablets"). Igbo puts it after the noun ("mkpụrụ ọgwụ abụọ") except for one and half. Yorùbá and Hausa put it after the noun ("ƙwaya biyu") except for half.
 
@@ -200,7 +200,7 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)**: QR codes for the patient cards (from cdnjs)
 - **[JSZip](https://stuk.github.io/jszip/)**: zipping studio recordings for download (from cdnjs)
 - **Web Speech API, MediaRecorder, IndexedDB, Service Workers and the Push API**: built into the browser
-- **[ElevenLabs](https://elevenlabs.io)**: the Nigerian voice for all five languages (eleven_v3)
+- **[Spitch](https://spitch.app)**: the Nigerian voices for all five languages
 - **[Inter](https://rsms.me/inter/) and [Kalam](https://fonts.google.com/specimen/Kalam)** from Google Fonts
 - **[Claude](https://claude.ai) by Anthropic**: AI pair programmer for research, design and code during the hackathon
 
