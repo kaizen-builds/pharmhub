@@ -8,6 +8,7 @@
 A pharmacist fills one short form. The patient scans a card and hears exactly how to take each medicine in Pidgin, Igbo, Yorùbá, Hausa or English.</p>
 
 <p align="center">
+  <a href="https://x.com/kaizennpro/status/2131754567578620149">Demo video</a> |
   <a href="https://pharmhub-nu.vercel.app">Live site</a> |
   <a href="https://pharmhub-nu.vercel.app/p#sample">Hear a sample card</a> |
   <a href="https://pharmhub-nu.vercel.app/pharmacist">Make a card</a> |
