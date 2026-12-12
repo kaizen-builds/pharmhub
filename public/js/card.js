@@ -3,10 +3,15 @@ import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO } from '.
 import { cardScript, medSentences, caption, captionHTML, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
 import { ICONS } from './icons.js';
-import { medCardHTML, mountNav, langSegHTML, highlight, toast, registerSW } from './render.js';
+import { medCardHTML, mountNav, highlight, toast, registerSW } from './render.js';
 
-mountNav();
+mountNav(null);
 registerSW();
+
+// Text size: saved on this phone, applied before anything renders.
+const SIZES = [['m', 'A', 'Normal text'], ['l', 'A+', 'Large text'], ['xl', 'A++', 'Extra large text']];
+function applySize(size) { document.documentElement.dataset.size = size; }
+try { applySize(localStorage.getItem('pharmhub:size') || 'm'); } catch { applySize('m'); }
 
 const app = document.getElementById('app');
 const player = new Player();
@@ -100,12 +105,16 @@ async function render() {
   else if (v.recorded < v.total) note = `A few words use your phone's own voice until every ${langLabel} recording is added.`;
 
   app.innerHTML = `<div class="card-sky"><div class="card-page">
-    ${sample ? '<div class="card-head"><span class="example-tag">Example card</span></div>' : ''}
+    <div class="card-head">
+      ${sample ? '<span class="example-tag">Example card</span>' : '<span></span>'}
+      <div class="size-pick" role="group" aria-label="Text size">${SIZES.map(([k, l, name]) => `<button type="button" data-size="${k}" aria-label="${name}" aria-pressed="${document.documentElement.dataset.size === k}">${l}</button>`).join('')}</div>
+    </div>
     <div class="card-title">
       <h1>${rx.n ? `Medicine card for ${escapeHTML(rx.n)}` : 'Your medicine card'}</h1>
       <p>${rx.p ? `From ${escapeHTML(rx.p)}, ` : ''}given ${formatDate(parseISO(rx.i), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     </div>
-    <div class="lang-row"><span><strong>Language</strong></span>${langSegHTML(LANGS, lang)}</div>
+    <h2 class="pick-label" id="lang-h">Choose your language</h2>
+    <div class="lang-pick" role="group" aria-labelledby="lang-h">${LANGS.map((l) => `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === lang}">${l.code === lang ? ICONS.check : ''}${l.label}</button>`).join('')}</div>
     <button class="listen-all" type="button" id="listen" aria-pressed="false">${ICONS.speaker}<span>Listen to everything</span></button>
     ${note ? `<p class="voice-note">${note}</p>` : ''}
     </div></div>
@@ -116,10 +125,10 @@ async function render() {
       <h2 id="ck-h">${ICONS.calendar}Next check-up</h2>
       <div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <p>${days > 0 ? `In ${days} day${days === 1 ? '' : 's'}. ` : days === 0 ? 'Today. ' : ''}Bring this card with you.</p>
-      <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="Hear when your next check-up is" aria-pressed="false">${ICONS.play}</button><div><p>${checkupCaption}</p></div></div>
+      <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="Hear when your next check-up is" aria-pressed="false">${ICONS.play}<span>Listen</span></button><div class="say-text"><p>${checkupCaption}</p></div></div>
       <div class="actions">
         <a class="btn btn-small" href="${gcalLink(rx, date)}" target="_blank" rel="noopener">${ICONS.calendar}Add to Google Calendar</a>
-        <button class="btn btn-small btn-quiet" type="button" id="ics">${ICONS.download}Calendar file</button>
+        <button class="btn btn-small btn-quiet" type="button" id="ics">${ICONS.download}Save to phone calendar</button>
       </div>
     </section>` : ''}
 
@@ -147,7 +156,7 @@ function setPlaying(btn, on) {
     btn.querySelector('span').textContent = on ? 'Stop' : 'Listen to everything';
     btn.querySelector('svg').outerHTML = on ? ICONS.pause : ICONS.speaker;
   } else {
-    btn.innerHTML = on ? ICONS.pause : ICONS.play;
+    btn.innerHTML = `${on ? ICONS.pause : ICONS.play}<span>${on ? 'Stop' : 'Listen'}</span>`;
   }
 }
 
@@ -181,7 +190,15 @@ function playRange(sentences, offset, btn) {
 }
 
 function wire() {
-  app.querySelector('.seg').addEventListener('click', (e) => {
+  app.querySelector('.size-pick').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-size]');
+    if (!b) return;
+    applySize(b.dataset.size);
+    store.set('pharmhub:size', b.dataset.size);
+    app.querySelectorAll('.size-pick button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+
+  app.querySelector('.lang-pick').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-lang]');
     if (!b) return;
     lang = b.dataset.lang;

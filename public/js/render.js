@@ -35,7 +35,7 @@ export function medCardHTML(med, index, sentences = [], offset = 0) {
     return `<div class="slot ${s.c}${on ? ' on' : ''}">
       <span class="slot-icon">${ICONS[s.icon]}</span>
       <span class="slot-label">${s.label}</span>
-      <span class="doses">${on ? doses(med) : '<span class="dash" aria-hidden="true">—</span>'}</span>
+      <span class="doses">${on ? doses(med) : '<span class="none" aria-hidden="true">None</span>'}</span>
       <span class="sr-only">${on ? `${qtyLabel(med)} in the ${s.label.toLowerCase()}` : `nothing in the ${s.label.toLowerCase()}`}</span>
     </div>`;
   }).join('');
@@ -57,7 +57,7 @@ export function medCardHTML(med, index, sentences = [], offset = 0) {
     <div class="daystrip">${strip}</div>
     <div class="facts">${chips}</div>
     ${warns}
-    ${spoken ? `<div class="say"><button class="say-btn" type="button" data-play-seg="${index}" aria-label="Hear how to take ${escapeHTML(med.d)}" aria-pressed="false">${ICONS.play}</button><div>${spoken}</div></div>` : ''}
+    ${spoken ? `<div class="say"><button class="say-btn" type="button" data-play-seg="${index}" aria-label="Hear how to take ${escapeHTML(med.d)}" aria-pressed="false">${ICONS.play}<span>Listen</span></button><div class="say-text">${spoken}</div></div>` : ''}
   </article>`;
 }
 
@@ -67,6 +67,7 @@ export function brandHTML(href = '/') {
 
 // The floating pill navigation used on every page.
 export function mountNav(cta = { href: '/pharmacist', label: 'Make a card' }) {
+  // Pass null for no call-to-action button (the patient card).
   const head = document.getElementById('site-head');
   if (!head) return;
   head.className = 'site-head';
@@ -78,7 +79,7 @@ export function mountNav(cta = { href: '/pharmacist', label: 'Make a card' }) {
       <a href="/p#sample">Sample card</a>
       <a href="/studio">Voice studio</a>
     </div>
-    <a class="btn btn-blue btn-small" href="${cta.href}">${cta.label}</a>
+    ${cta ? `<a class="btn btn-blue btn-small" href="${cta.href}">${cta.label}</a>` : ''}
   </nav>`;
 }
 
