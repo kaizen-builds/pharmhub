@@ -1,0 +1,155 @@
+// Browser smoke test for the safety rules. Needs Playwright with Chromium.
+//   npm start               (in another terminal)
+//   node scripts/smoke.mjs  (BASE=http://localhost:4173 by default, SHOTS=dir to save screenshots)
+// Exits 1 on the first failed check.
+import { createRequire } from 'node:module';
+import { encodeRx } from '../public/js/rx.js';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch {
+  console.error('Playwright is not installed. Run: npm i -D playwright && npx playwright install chromium');
+  process.exit(2);
+}
+
+const BASE = process.env.BASE || 'http://localhost:4173';
+const SHOTS = process.env.SHOTS || '';
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failed += 1;
+};
+const shot = async (page, name, opts = {}) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, ...opts }); };
+
+const proxy = process.env.HTTPS_PROXY ? new URL(process.env.HTTPS_PROXY) : null;
+const browser = await chromium.launch(proxy ? {
+  proxy: { server: `${proxy.protocol}//${proxy.host}`, username: decodeURIComponent(proxy.username), password: decodeURIComponent(proxy.password), bypass: 'localhost,127.0.0.1' },
+} : {});
+const errors = [];
+const watch = (page) => {
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/cdnjs|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+};
+const QR_CDN = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+const routeQR = (ctx) => (process.env.QR_FROM_JSDELIVR ? ctx.route(/cdnjs\.cloudflare\.com\/.*qrcode/, (r) => r.continue({ url: QR_CDN })) : null);
+
+// ---------- Pharmacist builder ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  await routeQR(ctx);
+  const p = await ctx.newPage(); watch(p);
+  const live = () => p.$$eval('#result-actions a[href], #result-actions button:not([disabled])', (x) => x.length);
+  const isStale = () => p.$eval('#result', (r) => r.classList.contains('stale'));
+  const pick = (med, group, value) => p.click(`[data-med="${med}"] button[data-group="${group}"][data-value="${value}"]`);
+
+  await p.goto(`${BASE}/pharmacist`);
+  await p.waitForSelector('[data-name="0"]');
+  check('no clinical choice is pressed by default', (await p.$$('button[aria-pressed="true"]')).length === 0);
+  check('duration starts unset', (await p.$eval('[data-days="0"]', (s) => s.value)) === '');
+
+  await p.click('#create');
+  const untouched = await p.$$eval('#form-error li', (l) => l.length);
+  check('untouched form is blocked', untouched >= 8 && await p.isHidden('#result'), `${untouched} problems`);
+
+  await p.fill('[data-name="0"]', 'Amoxicilin 500 mg');
+  await p.click('button[data-group="l"][data-value="ha"]');
+  await p.click('button[data-group="k"][data-value="2"]');
+  await pick(0, 'q', 1); await pick(0, 'u', 'cap'); await pick(0, 't', 'm'); await pick(0, 't', 'n'); await pick(0, 'f', 'a');
+  await p.selectOption('[data-days="0"]', '5');
+  await p.click('#create');
+  check('misspelled medicine blocks the card', (await p.textContent('#form-error')).includes('not on this pharmacy') && await p.isHidden('#readback'));
+  await p.click('[data-suggest="0"]');
+  check('suggestion fixes the name', (await p.inputValue('[data-name="0"]')) === 'Amoxicillin 500 mg');
+
+  await p.click('#create');
+  check('read-back shows before any card', await p.isVisible('#readback') && await p.isHidden('#result'));
+  check('create stays disabled until each medicine is confirmed', await p.isDisabled('#confirm-create'));
+  const rb = (await p.textContent('#readback')).replace(/\s+/g, ' ');
+  check('read-back lists dose, times, food, days, language', ['Amoxicillin 500 mg', '1 capsule', 'After food', 'For 5 days', 'Hausa'].every((w) => rb.includes(w)));
+  await p.check('[data-confirm-med="0"]');
+  await p.click('#confirm-create');
+  await p.waitForSelector('#result:not([hidden])');
+  await p.waitForTimeout(400);
+  check('card created with live share actions', !(await isStale()) && (await live()) === 4);
+  check('privacy note names the expiry', /Anyone who has this link.*stops opening after/s.test(await p.textContent('#privacy')));
+  await shot(p, 'builder-created');
+
+  // The exact stale sequence: edit a medicine, add a second, hit a validation error.
+  await pick(0, 'q', 2);
+  check('edit after creation marks the card stale', await isStale() && (await live()) === 0);
+  await p.click('#add-med');
+  check('still stale after adding a medicine', await isStale() && (await live()) === 0);
+  await p.click('#create');
+  const st = await p.evaluate(() => ({
+    errors: document.querySelectorAll('#form-error li').length,
+    banner: !document.getElementById('stale').hidden,
+    heading: document.getElementById('res-h').textContent,
+    print: document.getElementById('print-card').dataset.stale,
+  }));
+  check('still stale through a validation error', await isStale() && st.errors > 0 && st.banner && /Old card/.test(st.heading) && st.print === 'true' && (await live()) === 0, JSON.stringify(st));
+  const before = ctx.pages().length;
+  await p.locator('#result-actions a').nth(1).click({ force: true }).catch(() => {});
+  await p.waitForTimeout(400);
+  const qrOpacity = await p.$eval('#qr svg', (svg) => Number(getComputedStyle(svg).opacity)).catch(() => null);
+  check('old QR is greyed out', qrOpacity === null || qrOpacity < 0.5, `opacity ${qrOpacity}`);
+  check('disabled WhatsApp link opens nothing', ctx.pages().length === before);
+  await p.locator('#result').scrollIntoViewIfNeeded();
+  await shot(p, 'builder-stale');
+
+  await p.click('[data-remove="1"]'); await pick(0, 'q', 2);
+  await p.click('#create'); await p.check('[data-confirm-med="0"]'); await p.click('#confirm-create');
+  await p.waitForTimeout(300);
+  check('re-creating restores the actions', !(await isStale()) && (await live()) === 4);
+  await ctx.close();
+}
+
+// ---------- Patient card (phone size) ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const p = await ctx.newPage(); watch(p);
+  const text = async (sel) => ((await p.textContent(sel)) || '').replace(/\s+/g, ' ').trim();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const now = new Date();
+  const rx = {
+    v: 2, p: 'Smoke Test Pharmacy', n: 'Ada', l: 'ha', i: iso(now), k: 2, e: iso(new Date(now.getTime() + 30 * 864e5)),
+    m: [{ d: 'Amoxicillin 500 mg', q: 1, u: 'cap', t: 'man', f: 'a', x: 5, w: 'f' }],
+  };
+  const fresh = async (url) => { await p.goto(`${BASE}/pharmacist`); await p.goto(url); await p.waitForTimeout(700); };
+
+  await fresh(`${BASE}/p#${encodeRx(rx)}`);
+  check('card opens', (await text('h1')).includes('Ada'));
+  check('privacy warning with expiry', /Anyone who has this card's link.*stops opening after/.test(await text('.card-alert.warn')));
+  check('honest UI language fallback', (await text('.ui-fallback')).includes('spoken in Hausa'));
+  check('notification permission state shown', (await text('#perm-state')).startsWith('Notifications:'));
+  check('good to know is marked unreviewed', (await text('#gk-h + p ~ .voice-note')).includes('Not yet reviewed'));
+  check('no horizontal scroll at 375px', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  await shot(p, 'patient-card', { fullPage: true });
+
+  await fresh(`${BASE}/p`);
+  check('saved card reopens with a notice', (await text('.card-alert.info')).includes('saved on this phone'));
+  const clear = p.locator('.card-alert.info [data-clear]');
+  await clear.click();
+  check('clearing asks for a second tap', (await clear.textContent()).includes('Tap again'));
+  await clear.click(); await p.waitForTimeout(300);
+  check('card cleared', (await text('h1')).includes('cleared') && (await p.evaluate(() => localStorage.getItem('pharmhub:card'))) === null);
+  await fresh(`${BASE}/p`);
+  check('cleared card does not come back', (await text('h1')).includes('No medicine card'));
+
+  await fresh(`${BASE}/p#AAAAgarbage`);
+  check('broken link is refused', (await text('h1')).includes("doesn't work"));
+  await shot(p, 'patient-invalid');
+
+  const old = encodeRx({ ...rx, i: '2025-01-01', e: '2025-01-20' });
+  await fresh(`${BASE}/p#${old}`);
+  check('expired card shows no medicine', (await text('h1')).includes('expired') && !(await p.$('.med')));
+  await shot(p, 'patient-expired');
+  await p.evaluate((c) => localStorage.setItem('pharmhub:card', JSON.stringify({ code: c, savedAt: '2025-01-02T00:00:00Z' })), old);
+  await fresh(`${BASE}/p`);
+  check('expired card saved on the phone is removed and explained', (await text('.empty')).includes('removed from this phone') && (await p.evaluate(() => localStorage.getItem('pharmhub:card'))) === null);
+  await ctx.close();
+}
+
+check('no page errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
+process.exit(failed ? 1 : 0);

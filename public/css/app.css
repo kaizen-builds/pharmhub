@@ -556,10 +556,10 @@ fieldset.field { border: 0; padding: 0; margin: 0 0 16px; }
 .privacy-note svg, .stale-note svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
 .privacy-note { color: var(--warn-ink); }
 .stale-note { background: var(--coral-soft); color: var(--danger); border-radius: var(--r-md); padding: 10px 12px; font-weight: 600; }
-.result.stale .qr { position: relative; }
-.result.stale .qr svg { opacity: .18; filter: grayscale(1); }
-.result.stale .qr::after { content: "OUT OF DATE"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; letter-spacing: .06em; color: var(--danger); transform: rotate(-12deg); font-size: 1.25rem; }
-.result.stale .link { text-decoration: line-through; }
+#result.stale .qr { position: relative; }
+#result.stale .qr svg { opacity: .18; filter: grayscale(1) blur(3px); }
+#result.stale .qr::after { content: "OUT OF DATE"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; letter-spacing: .06em; color: var(--danger); transform: rotate(-12deg); font-size: 1.25rem; }
+#result.stale .link { text-decoration: line-through; }
 .result .actions a[aria-disabled="true"], .result .actions button:disabled { opacity: .4; pointer-events: none; cursor: not-allowed; }
 .print-card .pc-stale { display: none; }
 @media print {

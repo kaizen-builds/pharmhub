@@ -19,6 +19,8 @@ A pharmacist fills one short form. The patient scans a card and hears exactly ho
 
 Built for **Zura Hack: Beta Edition** (7–20 December 2026).
 
+**Scope:** simple oral regimens only. Tablets, capsules and syrup by the 5 ml spoon, taken in the morning, afternoon or night, for a set number of days or ongoing. Not injections, inhalers, eye or ear drops, creams, tapering doses or "every 6 hours" dosing.
+
 ---
 
 ## The problem
@@ -34,11 +36,35 @@ Wrong doses, antibiotics stopped halfway, and missed check-ups all start with th
 
 ## What PharmHub does
 
-1. **The pharmacist fills one short form** at the counter: the medicine, how many, which times of day, before or after food, for how long, any warning, and the next check-up.
-2. **The patient gets a QR card**, printed for the drug bag or sent on WhatsApp, in the language they understand best.
-3. **The patient scans it and hears it.** Every medicine is read out word by word, with the words highlighted as they're spoken, a picture of the day (morning, afternoon, night, one pill drawn for every pill to take), and the next check-up date with one tap to add it to their calendar.
+1. **The pharmacist fills one short structured form** at the counter: the medicine, how many, which times of day, before or after food, for how long, any warning, and the next check-up. PharmHub does not read shorthand like `tds` or `1-0-1`. The pharmacist taps the choices, and PharmHub turns them into spoken instructions in the patient's language.
+2. **The pharmacist checks a read-back** of every medicine and ticks each one before the card is made.
+3. **The patient gets a QR card**, printed for the drug bag or sent on WhatsApp, in the language they understand best.
+4. **The patient scans it and hears it.** Every medicine is read out word by word, with the words highlighted as they're spoken, a picture of the day (morning, afternoon, night, one pill drawn for every pill to take), and the next check-up date with one tap to add it to their calendar.
 
 No app to install, no account, and no prescription data stored on a server.
+
+## Safety design
+
+These rules exist because a wrong card is worse than no card. Each one has a test.
+
+| Rule | How | Tested in |
+| --- | --- | --- |
+| No clinical defaults | Dose, form, times, food, duration, language and check-up all start empty. The card cannot be made until each one is chosen. "Any time" for food and "No check-up" must be picked on purpose. | `test/form.test.js`, `scripts/smoke.mjs` |
+| Read-back before the card | The form reads back the patient, language, check-up and each medicine (strength, dose, times, food, days, warnings). "Create the card" stays disabled until the pharmacist ticks every medicine. | `test/form.test.js`, `scripts/smoke.mjs` |
+| Medicine names are checked | Names are checked against this pharmacy's medicine list (`public/js/formulary.js`). An unknown name or strength shows a warning with the closest match and blocks the card until the pharmacist picks the match or ticks "I checked it". The tick is tied to that exact text, so changing the name asks again. | `test/form.test.js`, `scripts/smoke.mjs` |
+| No stale QR | Any change after a card is made marks it "Old card: do not give this one", greys the QR and disables Open, WhatsApp, Copy and Print. It stays that way through validation errors and added medicines until a new card is made. | `test/form.test.js`, `scripts/smoke.mjs` |
+| Cards expire | Each card carries an end date: the last dose day or check-up plus 14 days, or 90 days for ongoing medicine, capped at a year. After it, the card shows no medicine, and a copy saved on the phone is deleted. | `test/card.test.js`, `scripts/smoke.mjs` |
+| Strict decoding | A link with any impossible field (dose, unit, times, language, dates) is refused as a whole rather than patched with guesses. | `test/card.test.js`, `scripts/smoke.mjs` |
+| Shared phones | The card warns that anyone with the link can read it. A card reopened from the phone's storage says so, and "Clear this card from this phone" removes it and its reminders. | `scripts/smoke.mjs` |
+| Honest language | Buttons and headings use the patient's language where a line exists, and the card says when the rest is in English. See [TRANSLATIONS.md](TRANSLATIONS.md). | `test/ui.test.js` |
+
+Run them:
+
+```bash
+npm test                 # unit tests, no browser needed
+npm start                # then, in another terminal:
+node scripts/smoke.mjs   # browser checks (needs Playwright)
+```
 
 ## One instruction, five languages
 
@@ -52,7 +78,7 @@ The same Amoxicillin card, as PharmHub says it:
 | Yorùbá | Lo kápúsù kan ní àárọ̀, ní ọ̀sán àti ní alẹ́, lẹ́yìn tí o bá jẹun. Ṣe èyí fún ọjọ́ márùn-ún. Lo gbogbo rẹ̀ tán, bí ara rẹ bá tilẹ̀ ti yá. |
 | Hausa | Sha kafsul ɗaya da safe, da rana da kuma da dare, bayan ka ci abinci. Ka yi haka har kwana biyar. Ka shanye duka, ko da ka ji sauƙi. |
 
-> The Pidgin, Igbo, Yorùbá and Hausa lines are drafts that native speakers check and correct in the Voice studio. A speaker's correction replaces the draft everywhere.
+> The Pidgin, Igbo, Yorùbá and Hausa lines are **drafts, not yet reviewed** by a native speaker or a pharmacist. A speaker's correction in the Voice studio replaces the draft everywhere. Status per language: [TRANSLATIONS.md](TRANSLATIONS.md).
 
 ## How it works
 
@@ -68,7 +94,7 @@ flowchart LR
 
 ### The prescription lives in the link
 
-The whole card is encoded into the part of the link after `#` (compact JSON, base64url). Browsers never send that part to the server, so PharmHub has **no patient database** and never receives a prescription. Once opened, the card is saved on the phone and works **offline** through a service worker.
+The whole card is encoded into the part of the link after `#` (compact JSON, base64url). Browsers never send that part to the server, so PharmHub has **no patient database** and never receives a prescription. Once opened, the card is saved on the phone until it expires and works **offline** through a service worker. The link is not signed. The end date is inside it, so it stops honest reuse, but a person who edits the link by hand can change it.
 
 ### Nigerian voices, built from about 45 phrases
 
@@ -95,12 +121,14 @@ How it works:
 - `/api/reminders` checks every schedule and sends the reminders that are due, using the `web-push` library with VAPID keys. Each reminder is sent once per day, and finished or expired schedules are deleted.
 - A GitHub Actions workflow (`.github/workflows/send-reminders.yml`) calls `/api/reminders` every 5 minutes. GitHub can start scheduled jobs a few minutes late, so a reminder still goes out up to 90 minutes after its time. Vercel's daily cron in `vercel.json` is a backup.
 
-Reminders work on Android, and on iPhone once the card has been added to the Home Screen.
+The card shows whether notifications are allowed, the scheduled times and the next reminder. **Send a test reminder** reports when it was sent and when it arrived; if nothing arrives in 30 seconds it says so and what to check.
+
+Web Push should work on Android, and on iPhone once the card has been added to the Home Screen. **We have not yet tested delivery on a range of real phones**, so treat reminders as a help, not a guarantee, until the pilot measures it.
 
 ## Features
 
-- **Pharmacist form** with a live preview of what the patient will see, quick toggles for dose, times and warnings, and a drug-name list
-- **QR code, WhatsApp share, copy link and a printable card** for the drug bag
+- **Pharmacist form** with a live preview of what the patient will see, quick toggles for dose, times and warnings, a medicine-list check, and a read-back before the card is made
+- **QR code, WhatsApp share, copy link and a printable card** for the drug bag, all locked when the form changes after the card was made
 - **Talking patient card** with word-by-word highlighting, a "Listen to everything" button and per-medicine playback
 - **Picture schedule**: morning, afternoon and night, colour-coded, with one pill drawn for every pill to take
 - **Check-up date** read aloud, with Google Calendar and `.ics` calendar file options
@@ -118,6 +146,7 @@ pharmhub/
 │   ├── schedule.js         saves or removes a phone's reminder schedule
 │   ├── reminders.js        sends the reminders that are due
 │   └── _lib/               shared storage and validation code
+├── test/                   unit tests (node --test)
 ├── public/                 the whole site, no build step
 │   ├── index.html          landing page
 │   ├── pharmacist.html     the form at the counter
@@ -130,7 +159,10 @@ pharmhub/
 │       ├── phrases.js      every phrase in all five languages
 │       ├── script.js       turns a prescription into spoken sentences
 │       ├── voice.js        recording → shipped clip → text-to-speech player
-│       ├── rx.js           encodes, decodes and validates cards
+│       ├── rx.js           encodes, decodes, validates and expires cards
+│       ├── rxform.js       form rules: no defaults, problems, read-back, stale check
+│       ├── formulary.js    the pharmacy's medicine list and name check
+│       ├── ui.js           page buttons and headings per language
 │       ├── render.js       shared card markup and navigation
 │       ├── card.js         patient card page
 │       ├── pharmacist.js   pharmacist form
@@ -140,6 +172,8 @@ pharmhub/
 │       ├── clouds.js       the SVG clouds
 │       └── idb.js          IndexedDB storage for studio recordings
 ├── scripts/serve.mjs       local preview server
+├── scripts/smoke.mjs       browser smoke test of the safety rules
+├── TRANSLATIONS.md         what has and hasn't been reviewed
 ├── package.json
 └── vercel.json             clean URLs, headers, cron
 ```
@@ -197,6 +231,38 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **Reminder schedules** hold only the phone's push subscription, its time zone, the chosen times, the last reminder day and a generic message. They are stored privately and deleted when the course ends or the patient turns reminders off.
 - **No medical advice.** PharmHub reads out exactly what the pharmacist entered. Every card tells the patient to ask their pharmacist if anything is unclear.
 - **Input is validated** when a card is decoded, so a tampered link can't inject markup or impossible doses.
+- **Anyone with the link can read the card.** The card and the pharmacist's screen both say so. Cards expire, and can be cleared from a shared phone.
+
+## Known limits
+
+- **Simple oral regimens only.** No injections, inhalers, drops, creams, tapering or interval dosing such as every 6 or 8 hours.
+- **Translations are unreviewed drafts.** No native speaker or pharmacist has signed off any language yet. The safety notes are English only.
+- **The card is not signed.** Expiry is inside the link, so it limits honest reuse, not a determined person. A signed, server-checked card would need a key on the server and is not built.
+- **The medicine list is a short demo list** of 17 common medicines. A real pharmacy needs its own list, and an override is still possible.
+- **Reminder delivery is not measured.** The page shows whether a test arrived on that phone, but there is no evidence yet across phones, networks or battery savers.
+- **No shorthand parser.** PharmHub does not read `tds`, `BD` or `1-0-1`; the pharmacist taps the choices.
+
+## Pilot plan and payer hypothesis
+
+Nothing below has happened yet. These are the measures we will report, with real numbers only.
+
+**Reviewers (to be named):** one native speaker each for Pidgin, Igbo, Yorùbá and Hausa, and one licensed pharmacist to review every phrase and the safety notes.
+
+**Pilot: 3 to 5 community pharmacies.** What we will measure:
+
+| Measure | How | Result |
+| --- | --- | --- |
+| Cards made | Count of cards created per pharmacy per week | _not yet measured_ |
+| Time per card | Seconds from opening the form to a confirmed card | _not yet measured_ |
+| Comprehension | Patient repeats dose, times and days back correctly, with and without the card | _not yet measured_ |
+| Reminder delivery | Test reminders that arrive within a minute, by phone type | _not yet measured_ |
+
+**Who might pay (hypothesis, untested):**
+
+- **Pharmacy chains:** fewer counselling repeats and returns; priced per pharmacy per month.
+- **HMOs:** better adherence for chronic patients they already cover; priced per enrolled member.
+- **NGOs and programmes** (TB, HIV, malaria, maternal health): adherence support in local languages; priced per programme.
+- **Public health:** free for primary health centres, funded by one of the above.
 
 ## What's next
 
@@ -218,6 +284,10 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **[Claude](https://claude.ai) by Anthropic**: AI pair programmer for research, design and code during the hackathon
 
 All code in this repository was written during Zura Hack: Beta Edition, 7–20 December 2026.
+
+## License
+
+[MIT](LICENSE).
 
 ## Disclaimer
 
