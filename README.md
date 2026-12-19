@@ -55,11 +55,14 @@ These rules exist because a wrong card is worse than no card. Each one has a tes
 | No stale QR | Any change after a card is made marks it "Old card: do not give this one", greys the QR and disables Open, WhatsApp, Copy and Print. It stays that way through validation errors and added medicines until a new card is made. | `test/form.test.js`, `scripts/smoke.mjs` |
 | Cards expire | Each card carries an end date: the last dose day or check-up plus 14 days, or 90 days for ongoing medicine, capped at a year. After it, the card shows no medicine, and a copy saved on the phone is deleted. | `test/card.test.js`, `scripts/smoke.mjs` |
 | Strict decoding | A link with any impossible field (dose, unit, times, language, dates) is refused as a whole rather than patched with guesses. | `test/card.test.js`, `scripts/smoke.mjs` |
+| Daily maximum | Strength × number each time × times a day, added up per ingredient over every line, must stay under the adult maximum for that ingredient (for example paracetamol 4,000 mg). Over it, no card can be made, and this can't be confirmed away. | `test/safety3.test.js`, `scripts/smoke.mjs` |
+| Same ingredient | A brand and its generic (Panadol and paracetamol), or two products sharing an ingredient (amoxicillin and amoxicillin-clavulanate), block the card. Confirming an off-list brand does not lift it. | `test/safety3.test.js`, `scripts/smoke.mjs` |
+| Card language | The card opens in the language the pharmacist chose. A language the patient picks is remembered for that card only. | `test/safety3.test.js`, `scripts/smoke.mjs` |
 | Shared phones | The card warns that anyone with the link can read it. A card reopened from the phone's storage says so, and "Clear this card from this phone" removes it and its reminders. | `scripts/smoke.mjs` |
 | One medicine, one line | The same medicine twice (any spacing, case or strength) blocks the card. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
 | No contradictions | "Finish all of it" with an ongoing course, "Finish all of it" with "Don't stop without asking", "Shake well" on a tablet or capsule, and a syrup given as tablets all block the card. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
 | No shorthand in the name | `tds`, `bd x 5/7`, `1-0-1`, `prn`, `nocte`, `2 tabs` and similar in the name field block the card, with no override. The buttons are the only place for dose, times and days. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
-| Signed cards | With a pharmacy access code, the server re-checks the form, stamps the pharmacy name and signs the card (ECDSA P-256). The patient's phone checks the signature and refuses a changed dose, name or date. Without a code the card says "Unsigned" on both screens. | `test/sign.test.js`, `scripts/smoke.mjs` |
+| Signed cards | With a pharmacy access code, the server re-checks the form, stamps the pharmacy name and signs the card (ECDSA P-256). The patient's phone checks the signature and refuses a changed dose, name or date. Signing is the default: with no code the form refuses to make a card unless the pharmacist ticks "Unsigned demo card", which both screens label as not for patients. | `test/sign.test.js`, `scripts/smoke.mjs` |
 | Cancel a card | The issuing pharmacy can cancel a signed card, and making a new card cancels the one it replaces. An online phone then shows "Your pharmacy cancelled this card". | `test/sign.test.js`, `scripts/smoke.mjs` |
 | Plain timing | Every dose sentence says "every day" before the times ("Take one capsule every day in the morning and at night"), and starts by naming the medicine and strength, with units read out in full. | `test/speech.test.js`, `scripts/smoke.mjs` |
 | Right form of address | Hausa says "you" differently to a woman (ki), a man (ka) and respectfully (ku). The pharmacist must choose one for a Hausa card. An old card with none uses the respectful form, never a guessed gender. | `test/speech.test.js`, `scripts/smoke.mjs` |
@@ -129,7 +132,7 @@ How it works:
 - `/api/reminders` checks every schedule and sends the reminders that are due, using the `web-push` library with VAPID keys. Each reminder is sent once per day, and finished or expired schedules are deleted.
 - A GitHub Actions workflow (`.github/workflows/send-reminders.yml`) calls `/api/reminders` every 5 minutes. GitHub can start scheduled jobs a few minutes late, so a reminder still goes out up to 90 minutes after its time. Vercel's daily cron in `vercel.json` is a backup.
 
-The card shows whether notifications are allowed, the scheduled times and the next reminder. **Send a test reminder** reports when it was sent and when it arrived; if nothing arrives in 30 seconds it says so and what to check.
+The card shows one reminder status, worked out from facts: off, blocked (notifications not allowed, so nothing will appear), scheduled but not confirmed, or on (a test reminder arrived on this phone). It never says scheduled while notifications are blocked. **Send a test reminder** reports when it was sent and when it arrived; if nothing arrives in 30 seconds it says so and what to check.
 
 Web Push should work on Android, and on iPhone once the card has been added to the Home Screen. **We have not yet tested delivery on a range of real phones**, so treat reminders as a help, not a guarantee, until the pilot measures it.
 
@@ -231,7 +234,7 @@ npx vercel dev
    | `CARD_SIGNING_KEY` | Card signing key: run `node scripts/card-keys.mjs` and paste the JSON (mark it sensitive) |
    | `PHARMACY_CODES` | One entry per pharmacy, `Name:sha256` separated by `;`. Run `node scripts/card-keys.mjs "Grace Pharmacy"`, give the printed access code to that pharmacy, and add the printed entry here |
 
-4. Redeploy. The cards, form and studio work without the variables. Reminders need the VAPID ones. Signed cards and cancelling need `CARD_SIGNING_KEY`, `PHARMACY_CODES` and the Blob store; without them every card is made as an unsigned demo card and says so.
+4. Redeploy. The cards, form and studio work without the variables. Reminders need the VAPID ones. Signed cards and cancelling need `CARD_SIGNING_KEY`, `PHARMACY_CODES` and the Blob store; without them no card can be made for a patient, only an unsigned demo card on purpose.
 
 On Vercel's free Hobby plan, cron jobs run at most once a day, so the GitHub Actions workflow calls `/api/reminders` every 5 minutes instead. Change the URL in `.github/workflows/send-reminders.yml` to your own site. `/api/reminders` is safe to call often, because each reminder goes out once per day.
 
@@ -260,7 +263,8 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **Translations are unreviewed drafts.** No native speaker or pharmacist has signed off any language yet. Safety notes are translated as drafts and always show the English too.
 - **Generated voices, not reviewed by ear.** Every line has a Spitch clip, and the newest ones passed a speech-to-text round trip ([docs/voice-check.md](docs/voice-check.md)), but no native speaker has listened for tone yet.
 - **Medicine names are spoken by the phone's voice**, which may mispronounce them. No pronunciation or tone has been checked by a listener.
-- **Signing needs the server set up.** Without `CARD_SIGNING_KEY` and `PHARMACY_CODES`, cards are unsigned and say so. A phone that has never been online cannot check a signature, and an offline phone cannot see that a card was cancelled. The card says both.
+- **Dose limits are a short list.** Ceilings are set only for ingredients with one well-established adult maximum (BNF), and the brand list is short. They don't know the patient's age, weight, kidney or liver function. A clinician must review the limits before real use.
+- **Signing needs the server set up.** Without `CARD_SIGNING_KEY` and `PHARMACY_CODES`, only unsigned demo cards can be made. A phone that has never been online cannot check a signature, and an offline phone cannot see that a card was cancelled. The card says both.
 - **Unsigned demo cards can still be made** so the demo works without an access code. They are marked "Unsigned" for the pharmacist and the patient.
 - **The medicine list is a short demo list** of 17 common medicines. A real pharmacy needs its own list, and an override is still possible.
 - **Reminder delivery is not measured.** The page shows whether a test arrived on that phone, but there is no evidence yet across phones, networks or battery savers.

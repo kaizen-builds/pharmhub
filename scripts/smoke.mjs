@@ -71,7 +71,12 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   check('read-back lists dose, times, food, days, language', ['Amoxicillin 500 mg', '1 capsule', 'After food', 'For 5 days', 'Hausa, speaking to a woman'].every((w) => rb.includes(w)));
   await p.check('[data-confirm-med="0"]');
   await p.click('#confirm-create');
+  await p.waitForTimeout(300);
+  check('no access code: no card, asks for the code (signed is the default)', (await p.textContent('#form-error')).includes('Enter your pharmacy access code') && await p.isHidden('#result'));
+  await p.check('#demo-unsigned'); // an unsigned card only on purpose, as a demo
+  await p.click('#confirm-create');
   await p.waitForSelector('#result:not([hidden])');
+  check('the demo card is labelled not for patients', (await p.textContent('#signed-note')).includes('Not for patients'));
   await p.waitForTimeout(400);
   check('QR drawn with no CDN (other hosts blocked)', !!(await p.$('#qr svg')));
   check('card created with live share actions', !(await isStale()) && (await live()) === 4);
@@ -139,10 +144,42 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   const toHer = await text('main');
   check('a card for a woman speaks to her with ki', toHer.includes('Maganinki shi ne') && toHer.includes('kin ci abinci') && !/maganinka|\bka\b/.test(toHer), toHer.slice(0, 200));
   await fresh(`${BASE}/p#${encodeRx(rx)}`);
-  check('notification permission state shown', (await text('#perm-state')).startsWith('Notifications:'));
+  const fresh0 = await text('#perm-state');
+  check('reminder status: off (or blocked) on a fresh phone, nothing scheduled shown', /^(Reminders are off on this phone\.|Notifications are blocked)/.test(fresh0) && (await text('#sched-state')) === '', fresh0);
+  // Reminders saved as on for this card, but notifications are not allowed: never say scheduled.
+  await p.evaluate(() => localStorage.setItem('pharmhub:reminders', JSON.stringify({ on: true, card: location.hash, times: {} })));
+  await p.reload(); await p.waitForTimeout(700);
+  const blocked = (await text('.rem-check')) + ' ' + (await text('#push-status'));
+  check('reminders on but notifications not allowed: says none will appear, no schedule', /no reminder will appear|blocked/.test(blocked) && !/Next reminder|scheduled|are on/i.test(blocked), blocked);
+  {
+    // Headless Chromium always reports "denied", so stand in for a phone that allowed notifications.
+    const p2 = await ctx.newPage();
+    await p2.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
+    await p2.goto(p.url()); await p2.waitForTimeout(700);
+    const unconf = (await p2.textContent('.rem-check')).replace(/\s+/g, ' ');
+    check('allowed but never tested: scheduled, not confirmed', /not confirmed on this phone/.test(unconf) && !/Reminders on for|arrived/.test(unconf), unconf);
+    await p2.evaluate(() => { const r = JSON.parse(localStorage.getItem('pharmhub:reminders')); localStorage.setItem('pharmhub:reminders', JSON.stringify({ ...r, testedAt: new Date().toISOString() })); });
+    await p2.reload(); await p2.waitForTimeout(700);
+    const conf = (await p2.textContent('.rem-check')).replace(/\s+/g, ' ');
+    check('after a test arrived: on, and says so once', /Reminders on/.test(conf) && /A test reminder arrived/.test(conf) && !/not confirmed|off on this phone/.test(conf), conf);
+    await p2.close();
+  }
+  await p.evaluate(() => localStorage.removeItem('pharmhub:reminders'));
   check('good to know is marked unreviewed', (await text('#gk-h + p ~ .voice-note')).includes('bai duba ta ba tukuna'));
   check('no horizontal scroll at 375px', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await shot(p, 'patient-card', { fullPage: true });
+
+  // The prescribed language wins: a Hausa choice made on another card must not open a Pidgin card in Hausa.
+  const pcm = encodeRx({ ...rx, l: 'pcm', n: 'Pidgin' });
+  await p.evaluate(() => localStorage.setItem('pharmhub:lang', 'ha'));
+  await fresh(`${BASE}/p#${pcm}`);
+  check('Pidgin card opens in Pidgin despite an old saved Hausa choice', (await p.getAttribute('.lang-pick button[aria-pressed="true"]', 'data-lang')) === 'pcm');
+  await p.click('.lang-pick button[data-lang="en"]'); await p.waitForTimeout(400);
+  await fresh(`${BASE}/p#${encodeRx({ ...rx, l: 'pcm', n: 'Other' })}`);
+  check('a language picked on one card does not carry to another card', (await p.getAttribute('.lang-pick button[aria-pressed="true"]', 'data-lang')) === 'pcm');
+  await fresh(`${BASE}/p#${pcm}`);
+  check('the patient\'s own choice is kept for that same card', (await p.getAttribute('.lang-pick button[aria-pressed="true"]', 'data-lang')) === 'en');
+  await fresh(`${BASE}/p#${encodeRx(rx)}`);
 
   await fresh(`${BASE}/p`);
   check('saved card reopens with a notice', (await text('.card-alert.info')).includes('An ajiye wannan katin'));
@@ -189,6 +226,26 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   await p.click('#create');
   check('duplicate blocks the card', (await p.textContent('#form-error')).includes('already medicine 1') && await p.isHidden('#readback'));
   await p.click('[data-remove="1"]');
+  // Same ingredient under a brand name
+  await p.click('#add-med'); await fill(1, 'Panadol 500 mg', 'tab');
+  await p.fill('[data-name="0"]', 'Paracetamol 500 mg'); await pick(0, 'u', 'tab');
+  check('Panadol after paracetamol is flagged as the same ingredient', (await p.textContent('[data-conflict="1"]')).includes('contains paracetamol, like medicine 1'));
+  await p.check('[data-override="1"]').catch(() => {});
+  await p.click('#create');
+  check('same ingredient blocks the card even when the brand is confirmed', (await p.textContent('#form-error')).includes('contains paracetamol') && await p.isHidden('#readback'));
+  await p.click('[data-remove="1"]');
+  // 4 x 500 mg, three times a day = 6,000 mg
+  await pick(0, 'q', 4);
+  for (const t of ['m', 'a', 'n']) {
+    const b = `[data-med="0"] button[data-group="t"][data-value="${t}"]`;
+    if ((await p.getAttribute(b, 'aria-pressed')) !== 'true') await p.click(b);
+  }
+  check('6,000 mg of paracetamol a day is flagged on the medicine', (await p.textContent('[data-conflict="0"]')).includes('6,000 mg of paracetamol a day'));
+  await p.click('#create');
+  check('over the daily maximum blocks the card', (await p.textContent('#form-error')).includes('adult maximum is 4,000 mg') && await p.isHidden('#readback'));
+  await pick(0, 'q', 2);
+  check('3,000 mg a day is allowed', !(await p.$('[data-conflict="0"]')) || !(await p.textContent('[data-conflict="0"]')).includes('maximum'));
+  await p.fill('[data-name="0"]', 'Amoxicillin 500 mg'); await pick(0, 'u', 'cap');
   await pick(0, 'w', 'k');
   check('"Shake well" on a capsule is flagged', (await p.textContent('[data-conflict="0"]')).includes('Shake well'));
   await ctx.close();
@@ -235,6 +292,7 @@ if (process.env.TEST_ACCESS) {
   check('the old link now says it was cancelled', t.includes('cancelled this card'));
 
   await p.fill('#access', '');
+  await p.check('#demo-unsigned');
   await pick('q', 1);
   const unsigned = await make();
   t = await open(unsigned);
