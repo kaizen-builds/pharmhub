@@ -2,11 +2,12 @@
   "name": "pharmhub",
   "private": true,
   "type": "module",
-  "description": "Medicine instructions patients can hear, in Pidgin, Igbo, Yorùbá, Hausa and English.",
+  "description": "Medicine instructions patients can hear, in Pidgin, Igbo, Yor\u00f9b\u00e1, Hausa and English.",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "dev": "vercel dev",
-    "vapid": "web-push generate-vapid-keys --json"
+    "vapid": "web-push generate-vapid-keys --json",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": "22.x"

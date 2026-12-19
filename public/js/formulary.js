@@ -1,0 +1,75 @@
+// A small demo formulary: the medicines and strengths this pharmacy is known to stock.
+// It is a typo guard, not a drug database. A name or strength that is not on this list
+// can still go on a card, but only after the pharmacist confirms it on purpose.
+
+export const FORMULARY = [
+  { name: 'Amlodipine', strengths: ['5 mg', '10 mg'] },
+  { name: 'Lisinopril', strengths: ['5 mg', '10 mg', '20 mg'] },
+  { name: 'Losartan', strengths: ['50 mg', '100 mg'] },
+  { name: 'Hydrochlorothiazide', strengths: ['25 mg'] },
+  { name: 'Metformin', strengths: ['500 mg', '850 mg', '1000 mg'] },
+  { name: 'Glibenclamide', strengths: ['5 mg'] },
+  { name: 'Amoxicillin', strengths: ['250 mg', '500 mg'] },
+  { name: 'Amoxicillin-clavulanate', strengths: ['625 mg'] },
+  { name: 'Ciprofloxacin', strengths: ['250 mg', '500 mg'] },
+  { name: 'Metronidazole', strengths: ['200 mg', '400 mg'] },
+  { name: 'Paracetamol', strengths: ['500 mg'] },
+  { name: 'Ibuprofen', strengths: ['200 mg', '400 mg'] },
+  { name: 'Folic acid', strengths: ['5 mg'] },
+  { name: 'Ferrous sulphate', strengths: ['200 mg'] },
+  { name: 'Vitamin C', strengths: ['100 mg'] },
+  { name: 'Omeprazole', strengths: ['20 mg', '40 mg'] },
+  { name: 'Cough syrup', strengths: [] },
+];
+
+/** Every "Name strength" pair, for the autocomplete list. */
+export const FORMULARY_OPTIONS = FORMULARY.flatMap((f) => (f.strengths.length ? f.strengths.map((s) => `${f.name} ${s}`) : [f.name]));
+
+const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Splits "Amoxicillin 500mg" into a name and a normalised strength ("500 mg"). */
+export function splitMedicine(input) {
+  const s = String(input || '').trim().replace(/\s+/g, ' ');
+  const m = /^(.*?)\s*(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml)\b\.?$/i.exec(s);
+  if (!m) return { name: s, strength: '' };
+  return { name: m[1].trim(), strength: `${m[2]} ${m[3].toLowerCase()}` };
+}
+
+function distance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/**
+ * Checks a medicine against the formulary.
+ * status: 'known' | 'no-strength' (name known, strength missing) |
+ *         'unknown-strength' (name known, strength not stocked) | 'unknown' (name not on the list) | 'empty'
+ */
+export function checkMedicine(input) {
+  const { name, strength } = splitMedicine(input);
+  if (!name) return { status: 'empty', message: '' };
+  const entry = FORMULARY.find((f) => norm(f.name) === norm(name));
+  if (!entry) {
+    const close = FORMULARY.map((f) => [f, distance(norm(f.name), norm(name))]).sort((x, y) => x[1] - y[1])[0];
+    const suggestion = close && close[1] <= 3 ? close[0].name + (strength ? ` ${strength}` : '') : '';
+    return {
+      status: 'unknown',
+      suggestion,
+      message: `"${name}" is not on this pharmacy's medicine list.${suggestion ? ` Did you mean ${suggestion}?` : ''}`,
+    };
+  }
+  if (!entry.strengths.length) return { status: 'known', message: '' };
+  if (!strength) {
+    return { status: 'no-strength', message: `Add the strength of ${entry.name}: ${entry.strengths.join(' or ')}.` };
+  }
+  if (!entry.strengths.includes(strength)) {
+    return { status: 'unknown-strength', message: `${entry.name} ${strength} is not a strength on this list (${entry.strengths.join(', ')}).` };
+  }
+  return { status: 'known', message: '' };
+}
