@@ -2,7 +2,8 @@
 // en = English, pcm = Nigerian Pidgin, ig = Igbo, yo = Yoruba, ha = Hausa.
 // The Pidgin, Igbo, Yoruba and Hausa lines are drafts for a native speaker to check:
 // whoever records them can correct any line in the Voice studio, and their version wins.
-// Hausa drafts use the masculine "ka"; a recorder can switch to "ki" for women.
+// Hausa changes with who is spoken to: ha = to a man ("ka"), ha_f = to a woman ("ki"),
+// ha_r = respectful, for elders or when unsure ("ku"). The pharmacist picks one for each card.
 
 export const LANGS = [
   { code: 'en', label: 'English' },
@@ -17,13 +18,14 @@ export const PHRASES = {
     meaning: 'Opening line',
     en: 'Here is how to take your medicine.',
     pcm: 'How you go take your medicine be this.',
-    ig: 'Nke a bụ otú ị ga-esi aṅụ ọgwụ gị.', yo: 'Báyìí ni o ṣe máa lo òògùn rẹ.', ha: 'Ga yadda za ka sha maganinka.' },
+    ig: 'Nke a bụ otú ị ga-esi aṅụ ọgwụ gị.', yo: 'Báyìí ni o ṣe máa lo òògùn rẹ.', ha: 'Ga yadda za ka sha maganinka.', ha_f: 'Ga yadda za ki sha maganinki.', ha_r: 'Ga yadda za ku sha maganinku.' },
   med_first: { meaning: 'Before the 1st medicine', en: 'First medicine.', pcm: 'First medicine.', ig: 'Ọgwụ nke mbụ.', yo: 'Òògùn àkọ́kọ́.', ha: 'Magani na farko.' },
   med_second: { meaning: 'Before the 2nd medicine', en: 'Second medicine.', pcm: 'Second medicine.', ig: 'Ọgwụ nke abụọ.', yo: 'Òògùn kejì.', ha: 'Magani na biyu.' },
   med_third: { meaning: 'Before the 3rd medicine', en: 'Third medicine.', pcm: 'Third medicine.', ig: 'Ọgwụ nke atọ.', yo: 'Òògùn kẹta.', ha: 'Magani na uku.' },
   med_fourth: { meaning: 'Before the 4th medicine', en: 'Fourth medicine.', pcm: 'Fourth medicine.', ig: 'Ọgwụ nke anọ.', yo: 'Òògùn kẹrin.', ha: 'Magani na huɗu.' },
 
-  take: { meaning: 'Take', en: 'Take', pcm: 'Take', ig: 'Ṅụọ', yo: 'Lo', ha: 'Sha' },
+  med_name: { meaning: 'Your medicine is (then its name)', en: 'Your medicine is', pcm: 'Your medicine na', ig: 'Ọgwụ gị bụ', yo: 'Òògùn rẹ ni', ha: 'Maganinka shi ne', ha_f: 'Maganinki shi ne', ha_r: 'Maganinku shi ne' },
+  take: { meaning: 'Take', en: 'Take', pcm: 'Take', ig: 'Ṅụọ', yo: 'Lo', ha: 'Sha', ha_f: 'Sha', ha_r: 'Ku sha' },
 
   num_half: { meaning: 'Half (a tablet)', en: 'half a', pcm: 'half', ig: 'ọkara', yo: 'ìdajì', ha: 'rabin' },
   num_1: { meaning: '1', en: 'one', pcm: 'one', ig: 'otu', yo: 'kan', ha: 'ɗaya' },
@@ -51,12 +53,13 @@ export const PHRASES = {
   time_morning: { meaning: 'in the morning', en: 'in the morning', pcm: 'for morning', ig: "n'ụtụtụ", yo: 'ní àárọ̀', ha: 'da safe' },
   time_afternoon: { meaning: 'in the afternoon', en: 'in the afternoon', pcm: 'for afternoon', ig: "n'ehihie", yo: 'ní ọ̀sán', ha: 'da rana' },
   time_night: { meaning: 'at night', en: 'at night', pcm: 'for night', ig: "n'abalị", yo: 'ní alẹ́', ha: 'da dare' },
+  every_day: { meaning: 'every day (before the times of day)', en: 'every day', pcm: 'every day', ig: 'kwa ụbọchị', yo: 'lójoojúmọ́', ha: 'kullum' },
   and: { meaning: 'and', en: 'and', pcm: 'and', ig: 'na', yo: 'àti', ha: 'da kuma' },
 
-  food_before: { meaning: 'before food', en: 'before food', pcm: 'before you chop', ig: 'tupu i rie nri', yo: 'kí o tó jẹun', ha: 'kafin ka ci abinci' },
-  food_after: { meaning: 'after food', en: 'after food', pcm: 'after you don chop', ig: 'mgbe i richara nri', yo: 'lẹ́yìn tí o bá jẹun', ha: 'bayan ka ci abinci' },
+  food_before: { meaning: 'before food', en: 'before food', pcm: 'before you chop', ig: 'tupu i rie nri', yo: 'kí o tó jẹun', ha: 'kafin ka ci abinci', ha_f: 'kafin ki ci abinci', ha_r: 'kafin ku ci abinci' },
+  food_after: { meaning: 'after food', en: 'after food', pcm: 'after you don chop', ig: 'mgbe i richara nri', yo: 'lẹ́yìn tí o bá jẹun', ha: 'bayan ka ci abinci', ha_f: 'bayan kin ci abinci', ha_r: 'bayan kun ci abinci' },
 
-  for: { meaning: 'Do this for (how long)', en: 'Do this for', pcm: 'Do am for', ig: 'Mee nke a ruo', yo: 'Ṣe èyí fún', ha: 'Ka yi haka har' },
+  for: { meaning: 'Do this for (how long)', en: 'Do this for', pcm: 'Do am for', ig: 'Mee nke a ruo', yo: 'Ṣe èyí fún', ha: 'Ka yi haka har', ha_f: 'Ki yi haka har', ha_r: 'Ku yi haka har' },
   word_day: { meaning: 'day (one)', en: 'day', pcm: 'day', ig: 'ụbọchị', yo: 'ọjọ́', ha: 'kwana' },
   word_days: { meaning: 'days', en: 'days', pcm: 'days', ig: 'ụbọchị', yo: 'ọjọ́', ha: 'kwana' },
   word_week: { meaning: 'week (one)', en: 'week', pcm: 'week', ig: 'izu', yo: 'ọ̀sẹ̀', ha: 'mako' },
@@ -66,30 +69,30 @@ export const PHRASES = {
     meaning: 'Take it every day, do not stop',
     en: 'Take it every day. Do not stop.',
     pcm: 'Take am every day. No stop am.',
-    ig: 'Na-aṅụ ya kwa ụbọchị. Akwụsịla ya.', yo: 'Máa lò ó lójoojúmọ́. Má ṣe dá a dúró.', ha: 'Ka riƙa sha kowace rana. Kada ka daina.' },
+    ig: 'Na-aṅụ ya kwa ụbọchị. Akwụsịla ya.', yo: 'Máa lò ó lójoojúmọ́. Má ṣe dá a dúró.', ha: 'Ka riƙa sha kowace rana. Kada ka daina.', ha_f: 'Ki riƙa sha kowace rana. Kada ki daina.', ha_r: 'Ku riƙa sha kowace rana. Kada ku daina.' },
   warn_finish: {
     meaning: 'Finish all of it, even if you feel better',
     en: 'Finish all of it, even if you feel better.',
     pcm: 'Finish all of am, even if you don dey feel better.',
-    ig: 'Ṅụchaa ya niile, ọ bụrụgodị na ahụ adịla gị mma.', yo: 'Lo gbogbo rẹ̀ tán, bí ara rẹ bá tilẹ̀ ti yá.', ha: 'Ka shanye duka, ko da ka ji sauƙi.' },
+    ig: 'Ṅụchaa ya niile, ọ bụrụgodị na ahụ adịla gị mma.', yo: 'Lo gbogbo rẹ̀ tán, bí ara rẹ bá tilẹ̀ ti yá.', ha: 'Ka shanye duka, ko da ka ji sauƙi.', ha_f: 'Ki shanye duka, ko da kin ji sauƙi.', ha_r: 'Ku shanye duka, ko da kun ji sauƙi.' },
   warn_nostop: {
     meaning: 'Do not stop unless your doctor or pharmacist says so',
     en: 'Do not stop this medicine unless your doctor or pharmacist says so.',
     pcm: 'No stop this medicine unless doctor or pharmacist talk say make you stop.',
-    ig: 'Akwụsịla ọgwụ a ma ọ bụrụ na dọkịta agwaghị gị.', yo: 'Má ṣe dá òògùn yìí dúró àyàfi tí dókítà bá sọ bẹ́ẹ̀.', ha: 'Kada ka daina shan wannan magani sai likita ya ce ka daina.' },
+    ig: 'Akwụsịla ọgwụ a ma ọ bụrụ na dọkịta agwaghị gị.', yo: 'Má ṣe dá òògùn yìí dúró àyàfi tí dókítà bá sọ bẹ́ẹ̀.', ha: 'Kada ka daina shan wannan magani sai likita ya ce ka daina.', ha_f: 'Kada ki daina shan wannan magani sai likita ya ce ki daina.', ha_r: 'Kada ku daina shan wannan magani sai likita ya ce ku daina.' },
   warn_shake: {
     meaning: 'Shake the bottle well first',
     en: 'Shake the bottle well before you take it.',
     pcm: 'Shake the bottle well before you take am.',
-    ig: 'Kpaa karama ahụ nke ọma tupu ị ṅụọ ya.', yo: 'Mi ìgò náà dáadáa kí o tó lò ó.', ha: 'Ka girgiza kwalbar sosai kafin ka sha.' },
+    ig: 'Kpaa karama ahụ nke ọma tupu ị ṅụọ ya.', yo: 'Mi ìgò náà dáadáa kí o tó lò ó.', ha: 'Ka girgiza kwalbar sosai kafin ka sha.', ha_f: 'Ki girgiza kwalbar sosai kafin ki sha.', ha_r: 'Ku girgiza kwalbar sosai kafin ku sha.' },
 
   checkup_in: {
     meaning: 'Your next check-up is in (how long)',
     en: 'Your next check-up is in',
     pcm: 'Your next check-up na in',
     ig: "Ị ga-alọghachi ka e lelee gị n'ime", yo: 'Àyẹ̀wò rẹ tó kàn yóò wáyé ní', ha: 'Ganin likita na gaba zai kasance nan da' },
-  checkup_bring: { meaning: 'Bring this card with you', en: 'Bring this card with you.', pcm: 'Carry this card come.', ig: 'Bịa na kaadị a.', yo: 'Mú káàdì yìí wá.', ha: 'Ka zo da wannan katin.' },
-  done: { meaning: 'Closing line', en: 'Get well soon.', pcm: 'Make you get better quick.', ig: 'Ka ahụ dị gị mma ngwa ngwa.', yo: 'Ara á yá ọ.', ha: 'Allah ya ba ka lafiya.' },
+  checkup_bring: { meaning: 'Bring this card with you', en: 'Bring this card with you.', pcm: 'Carry this card come.', ig: 'Bịa na kaadị a.', yo: 'Mú káàdì yìí wá.', ha: 'Ka zo da wannan katin.', ha_f: 'Ki zo da wannan katin.', ha_r: 'Ku zo da wannan katin.' },
+  done: { meaning: 'Closing line', en: 'Get well soon.', pcm: 'Make you get better quick.', ig: 'Ka ahụ dị gị mma ngwa ngwa.', yo: 'Ara á yá ọ.', ha: 'Allah ya ba ka lafiya.', ha_f: 'Allah ya ba ki lafiya.', ha_r: 'Allah ya ba ku lafiya.' },
 };
 
 // Order used by the Voice studio, so related phrases are recorded together.
@@ -126,4 +129,57 @@ export const WARNINGS = {
 
 export function numKey(n) {
   return n === 0.5 ? 'num_half' : `num_${n}`;
+}
+
+// ---- Who the Hausa lines speak to ----
+export const ADDRESS = {
+  f: { label: 'A woman', note: 'ki' },
+  m: { label: 'A man', note: 'ka' },
+  r: { label: 'Respectfully (elder, or not sure)', note: 'ku' },
+};
+const VARIANT_NAMES = { f: 'to a woman', r: 'respectful' };
+
+/** The recording key for a phrase: "intro@f" when the language has a line for that address. */
+export function variantKey(key, lang, address) {
+  if (lang !== 'ha' || !PHRASES[key]) return key;
+  const a = ADDRESS[address] ? address : 'r'; // never guess a gender: unknown means respectful
+  return a !== 'm' && PHRASES[key][`ha_${a}`] ? `${key}@${a}` : key;
+}
+
+/** The written line for a recording key, falling back to the shared line when there is no variant. */
+export function phraseText(key, lang) {
+  const [base, v] = key.split('@');
+  const p = PHRASES[base];
+  if (!p) return '';
+  return (v && p[`${lang}_${v}`]) || p[lang] || '';
+}
+
+/** What a recording key means, for the Voice studio. */
+export function phraseMeaning(key, lang) {
+  const [base, v] = key.split('@');
+  const p = PHRASES[base];
+  if (!p) return key;
+  if (v) return `${p.meaning} (${VARIANT_NAMES[v]})`;
+  return lang === 'ha' && p.ha_f ? `${p.meaning} (to a man)` : p.meaning;
+}
+
+/** Every line a recorder needs for a language, variants next to their shared line. */
+export function studioKeys(lang) {
+  if (lang !== 'ha') return PHRASE_KEYS;
+  return PHRASE_KEYS.flatMap((k) => [k, ...['f', 'r'].filter((v) => PHRASES[k][`ha_${v}`]).map((v) => `${k}@${v}`)]);
+}
+
+/** A medicine name as the phone's voice should say it: "500 mg" becomes "500 milligrams". */
+export function spokenName(name) {
+  return String(name)
+    .replace(/(\d)\s*(mg|mcg|µg|g|ml|mL|iu|IU|%)(?![a-z])/g, '$1 $2')
+    .replace(/\s*\/\s*/g, ' per ')
+    .replace(/\bmcg\b|µg/g, 'micrograms')
+    .replace(/\bmg\b/g, 'milligrams')
+    .replace(/\bml\b/gi, 'millilitres')
+    .replace(/\biu\b/gi, 'units')
+    .replace(/\bg\b/g, 'grams')
+    .replace(/ %/g, ' percent')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

@@ -7,7 +7,7 @@
 //   tied to the exact text it was given for.
 // - A created card is compared with the form on every change. If they differ, the card is stale.
 
-import { LANGS, TIMES, FOOD, WARNINGS, UNITS } from './phrases.js';
+import { LANGS, TIMES, FOOD, WARNINGS, UNITS, ADDRESS } from './phrases.js';
 import { encodeRx, cardExpiry } from './rx.js';
 import { checkMedicine, medicineKey, formularyEntry, shorthandIn } from './formulary.js';
 import { qtyLabel, courseLabel } from './render.js';
@@ -17,13 +17,14 @@ export function newMed() {
 }
 
 export function initialState(pharmacy = '') {
-  return { p: pharmacy, n: '', l: null, k: null, m: [newMed()] };
+  return { p: pharmacy, n: '', l: null, a: null, k: null, m: [newMed()] };
 }
 
 /** Every reason the form can't become a card yet, in reading order. */
 export function formProblems(state) {
   const out = [];
   if (!state.l) out.push({ med: null, field: 'lang', msg: "Choose the patient's language." });
+  if (state.l === 'ha' && !['f', 'm', 'r'].includes(state.a)) out.push({ med: null, field: 'address', msg: 'Choose who the Hausa instructions speak to: a woman, a man, or respectfully.' });
   if (state.k == null) out.push({ med: null, field: 'checkup', msg: 'Choose the next check-up, or "No check-up".' });
   state.m.forEach((m, i) => {
     const n = `Medicine ${i + 1}`;
@@ -71,6 +72,7 @@ export function buildRx(state, today) {
     p: state.p.trim(),
     n: state.n.trim(),
     l: state.l,
+    ...(state.l === 'ha' && state.a ? { a: state.a } : {}),
     i: today,
     k: state.k,
     m: state.m.map((m) => ({ d: m.d.trim(), q: m.q, u: m.u, t: m.t, f: m.f, x: m.x, w: m.w })),
@@ -96,7 +98,7 @@ export function readBack(state) {
   const lang = LANGS.find((l) => l.code === state.l);
   const visit = [
     `Patient: ${state.n.trim() || 'no name on the card'}`,
-    `Language: ${lang ? lang.label : 'not chosen'}`,
+    `Language: ${lang ? lang.label : 'not chosen'}${state.l === 'ha' ? `, speaking to ${ADDRESS[state.a] ? ADDRESS[state.a].label.toLowerCase() : '(not chosen)'}` : ''}`,
     `Check-up: ${state.k == null ? 'not chosen' : state.k === 0 ? 'no check-up' : `in ${state.k} week${state.k === 1 ? '' : 's'}`}`,
   ];
   const meds = state.m.map((m, i) => {

@@ -2,7 +2,8 @@
 // food and course chips, warnings, and the spoken caption.
 
 import { ICONS, doseGlyph, logoMark } from './icons.js';
-import { UNITS, FOOD, WARNINGS } from './phrases.js';
+import { UNITS, FOOD, WARNINGS, phraseText, variantKey } from './phrases.js';
+import { ui } from './ui.js';
 import { captionHTML, escapeHTML } from './script.js';
 
 const SLOT = [
@@ -28,36 +29,55 @@ export function courseLabel(med) {
   return med.x === 1 ? 'For 1 day' : `For ${med.x} days`;
 }
 
-// sentences: this medicine's spoken sentences; offset: their index in the full script
-export function medCardHTML(med, index, sentences = [], offset = 0) {
+// The dose in the card's language: "2 ƙwaya", "½ hóró òògùn". English keeps its own wording.
+function qtyIn(med, lang, address) {
+  if (lang === 'en') return qtyLabel(med);
+  const u = UNITS[med.u];
+  const word = phraseText(variantKey(med.q > 1 ? u.many : u.one, lang, address), lang);
+  return `${med.q === 0.5 ? '½' : med.q} ${word}${med.u === 'spn' ? ' (5 ml)' : ''}`;
+}
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// sentences: this medicine's spoken sentences; offset: their index in the full script.
+// lang/address: the patient's language. Safety warnings also show the English underneath.
+export function medCardHTML(med, index, sentences = [], offset = 0, { lang = 'en', address = null } = {}) {
+  const t = (key, vars) => ui(lang, key, vars);
+  const dose = qtyIn(med, lang, address);
   const strip = SLOT.map((s) => {
     const on = med.t.includes(s.c);
+    const label = t(`slot_${s.c}`);
     return `<div class="slot ${s.c}${on ? ' on' : ''}">
       <span class="slot-icon">${ICONS[s.icon]}</span>
-      <span class="slot-label">${s.label}</span>
-      <span class="doses">${on ? doses(med) : '<span class="none" aria-hidden="true">None</span>'}</span>
-      <span class="sr-only">${on ? `${qtyLabel(med)} in the ${s.label.toLowerCase()}` : `nothing in the ${s.label.toLowerCase()}`}</span>
+      <span class="slot-label">${escapeHTML(label)}</span>
+      <span class="doses">${on ? doses(med) : `<span class="none" aria-hidden="true">${escapeHTML(t('none'))}</span>`}</span>
+      <span class="sr-only">${escapeHTML(on ? `${label}: ${dose}` : `${label}: ${t('none')}`)}</span>
     </div>`;
   }).join('');
 
   const food = FOOD[med.f];
+  const foodText = !food.key ? t('anyFood') : lang === 'en' ? food.label : cap(phraseText(variantKey(food.key, lang, address), lang));
+  const course = med.x === 0 ? t('ongoing') : med.x === 1 ? t('forDay') : t('forDays', { n: med.x });
   const chips = [
-    food.key ? `<span class="fact">${ICONS.food}${food.label}</span>` : `<span class="fact">${ICONS.food}With or without food</span>`,
-    `<span class="fact">${ICONS.calendar}${courseLabel(med)}</span>`,
+    `<span class="fact">${ICONS.food}${escapeHTML(foodText)}</span>`,
+    `<span class="fact">${ICONS.calendar}${escapeHTML(course)}</span>`,
   ].join('');
 
-  const warns = ['f', 'n', 'k'].filter((c) => med.w.includes(c))
-    .map((c) => `<div class="warn">${ICONS.alert}<span>${WARNINGS[c].label}</span></div>`).join('');
+  const warns = ['f', 'n', 'k'].filter((c) => med.w.includes(c)).map((c) => {
+    if (lang === 'en') return `<div class="warn">${ICONS.alert}<span>${WARNINGS[c].label}</span></div>`;
+    const local = phraseText(variantKey(WARNINGS[c].key, lang, address), lang);
+    return `<div class="warn">${ICONS.alert}<span>${escapeHTML(local)}<span class="en-copy" lang="en">${WARNINGS[c].label}</span></span></div>`;
+  }).join('');
 
   const spoken = sentences.map((s, i) => `<p>${captionHTML(s, offset + i)}</p>`).join('');
 
   return `<article class="med" data-seg="${index}">
     <div class="med-name">${escapeHTML(med.d)}</div>
-    <div class="med-dose">${escapeHTML(qtyLabel(med))} each time</div>
+    <div class="med-dose">${escapeHTML(t('eachTime', { dose }))}</div>
     <div class="daystrip">${strip}</div>
     <div class="facts">${chips}</div>
     ${warns}
-    ${spoken ? `<div class="say"><button class="say-btn" type="button" data-play-seg="${index}" aria-label="Hear how to take ${escapeHTML(med.d)}" aria-pressed="false">${ICONS.play}<span>Listen</span></button><div class="say-text">${spoken}</div></div>` : ''}
+    ${spoken ? `<div class="say"><button class="say-btn" type="button" data-play-seg="${index}" aria-label="${escapeHTML(t('listen'))}: ${escapeHTML(med.d)}" aria-pressed="false">${ICONS.play}<span>${escapeHTML(t('listen'))}</span></button><div class="say-text">${spoken}</div></div>` : ''}
   </article>`;
 }
 

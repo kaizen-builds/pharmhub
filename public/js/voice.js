@@ -4,7 +4,7 @@
 //   3. the phone's own text-to-speech, for any words not yet recorded.
 // Captions follow the same order, so a corrected Igbo line shows everywhere.
 
-import { PHRASES } from './phrases.js';
+import { PHRASES, phraseText, studioKeys } from './phrases.js';
 import { idbEntries } from './idb.js';
 
 const manifests = {};
@@ -40,10 +40,13 @@ export function forgetLocal(lang) {
 
 export async function voiceFor(lang) {
   const [m, local] = await Promise.all([loadManifest(lang), loadLocal(lang)]);
-  const text = (key) => local.caps[key] || (m.captions && m.captions[key]) || (PHRASES[key] && PHRASES[key][lang]) || '';
+  const text = (key) => local.caps[key] || (m.captions && m.captions[key]) || phraseText(key, lang);
   const clip = (key) => local.urls[key] || (m.clips && m.clips[key] ? `/audio/${lang}/${m.clips[key]}` : null);
-  const recorded = Object.keys(PHRASES).filter((k) => clip(k)).length;
-  return { text, clip, recorded, total: Object.keys(PHRASES).length };
+  const keys = studioKeys(lang);
+  const recorded = keys.filter((k) => clip(k)).length;
+  // Lines with no recording yet, so the card can say which words use the phone's own voice.
+  const missing = keys.filter((k) => !clip(k));
+  return { text, clip, recorded, total: keys.length, missing };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -140,7 +143,7 @@ export class Player {
           const idx = [];
           for (let k = i; k < j; k += 1) idx.push(k);
           hooks.onWords?.(si, idx);
-          const text = toks.slice(i, j).map((t, n) => (n ? t.sep : '') + t.text).join('');
+          const text = toks.slice(i, j).map((t, n) => (n ? t.sep : '') + (t.say || t.text)).join('');
           await this.speak(text, lang);
           i = j;
         }

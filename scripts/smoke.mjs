@@ -62,10 +62,13 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   check('suggestion fixes the name', (await p.inputValue('[data-name="0"]')) === 'Amoxicillin 500 mg');
 
   await p.click('#create');
+  check('Hausa asks who the instructions speak to', (await p.textContent('#form-error')).includes('a woman, a man, or respectfully') && await p.isVisible('#address-field'));
+  await p.click('button[data-group="a"][data-value="f"]');
+  await p.click('#create');
   check('read-back shows before any card', await p.isVisible('#readback') && await p.isHidden('#result'));
   check('create stays disabled until each medicine is confirmed', await p.isDisabled('#confirm-create'));
   const rb = (await p.textContent('#readback')).replace(/\s+/g, ' ');
-  check('read-back lists dose, times, food, days, language', ['Amoxicillin 500 mg', '1 capsule', 'After food', 'For 5 days', 'Hausa'].every((w) => rb.includes(w)));
+  check('read-back lists dose, times, food, days, language', ['Amoxicillin 500 mg', '1 capsule', 'After food', 'For 5 days', 'Hausa, speaking to a woman'].every((w) => rb.includes(w)));
   await p.check('[data-confirm-med="0"]');
   await p.click('#confirm-create');
   await p.waitForSelector('#result:not([hidden])');
@@ -120,19 +123,30 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   await fresh(`${BASE}/p#${encodeRx(rx)}`);
   check('card opens', (await text('h1')).includes('Ada'));
   check('privacy warning with expiry', /Anyone who has this card's link.*stops opening after/.test(await text('.card-alert.warn')));
-  check('honest UI language fallback', (await text('.ui-fallback')).includes('spoken in Hausa'));
+  check('Hausa page text is marked as a draft', (await text('.ui-fallback')).includes('daftari'));
+  check('safety notes in Hausa with the English underneath', (await text('.card-alert.warn')).startsWith('Duk wanda') && (await text('.card-alert.warn .en-copy')).startsWith('Anyone who has'));
+  check('warning label is in Hausa, English underneath', /shanye duka/.test(await text('.med .warn')) && (await text('.med .warn .en-copy')).includes('Finish all of it'));
+  const said = await text('.med .say-text');
+  check('medicine name is spoken in a sentence', said.includes('shi ne Amoxicillin 500 mg'), said);
+  check('dose says every day before the times', said.includes('kullum da safe'), said);
+  check('no address on the card: respectful Hausa, never the wrong gender', said.includes('Maganinku') && !/\bka\b/.test(said), said);
+  check('day strip labels in Hausa', (await text('.daystrip')).includes('Safe') && (await text('.daystrip')).includes('Dare'));
+  await fresh(`${BASE}/p#${encodeRx({ ...rx, a: 'f' })}`);
+  const toHer = await text('main');
+  check('a card for a woman speaks to her with ki', toHer.includes('Maganinki shi ne') && toHer.includes('kin ci abinci') && !/maganinka|\bka\b/.test(toHer), toHer.slice(0, 200));
+  await fresh(`${BASE}/p#${encodeRx(rx)}`);
   check('notification permission state shown', (await text('#perm-state')).startsWith('Notifications:'));
-  check('good to know is marked unreviewed', (await text('#gk-h + p ~ .voice-note')).includes('Not yet reviewed'));
+  check('good to know is marked unreviewed', (await text('#gk-h + p ~ .voice-note')).includes('bai duba ta ba tukuna'));
   check('no horizontal scroll at 375px', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await shot(p, 'patient-card', { fullPage: true });
 
   await fresh(`${BASE}/p`);
-  check('saved card reopens with a notice', (await text('.card-alert.info')).includes('saved on this phone'));
+  check('saved card reopens with a notice', (await text('.card-alert.info')).includes('An ajiye wannan katin'));
   const clear = p.locator('.card-alert.info [data-clear]');
   await clear.click();
-  check('clearing asks for a second tap', (await clear.textContent()).includes('Tap again'));
+  check('clearing asks for a second tap', (await clear.textContent()).includes('Sake taɓawa'));
   await clear.click(); await p.waitForTimeout(300);
-  check('card cleared', (await text('h1')).includes('cleared') && (await p.evaluate(() => localStorage.getItem('pharmhub:card'))) === null);
+  check('card cleared', (await text('h1')).includes('An goge') && (await p.evaluate(() => localStorage.getItem('pharmhub:card'))) === null);
   await fresh(`${BASE}/p`);
   check('cleared card does not come back', (await text('h1')).includes('No medicine card'));
 

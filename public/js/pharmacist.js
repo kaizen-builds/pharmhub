@@ -1,4 +1,4 @@
-import { LANGS, QTY_OPTIONS, DAY_OPTIONS, WEEK_OPTIONS, UNITS, TIMES, FOOD, WARNINGS } from './phrases.js';
+import { LANGS, QTY_OPTIONS, DAY_OPTIONS, WEEK_OPTIONS, UNITS, TIMES, FOOD, WARNINGS, ADDRESS } from './phrases.js';
 import { todayISO, checkupDate, formatDate, parseISO, MAX_MEDS } from './rx.js';
 import { medSentences, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
@@ -54,6 +54,8 @@ function toggle(group, value, label, pressed, extra = '') {
 
 function renderVisitToggles() {
   $('lang-toggles').innerHTML = LANGS.map((l) => toggle('l', l.code, l.label, state.l === l.code)).join('');
+  $('address-toggles').innerHTML = Object.entries(ADDRESS).map(([k, a]) => toggle('a', k, `${a.label} <span class="toggle-sub">${a.note}</span>`, state.a === k)).join('');
+  $('address-field').hidden = state.l !== 'ha';
   $('checkup-toggles').innerHTML = [toggle('k', 0, 'No check-up', state.k === 0)]
     .concat(WEEK_OPTIONS.map((w) => toggle('k', w, w === 1 ? 'In 1 week' : `In ${w} weeks`, state.k === w))).join('');
 }
@@ -125,7 +127,7 @@ async function renderPreview() {
     if (!complete(m)) {
       return `<article class="med pending" data-seg="${i}"><div class="med-name">${escapeHTML(m.d.trim() || `Medicine ${i + 1}`)}</div><p class="voice-note">Choose every option for this medicine to see and hear it.</p></article>`;
     }
-    const sentences = medSentences({ ...m, d: m.d.trim() }, lang, v.text, { index: i, total: state.m.length });
+    const sentences = medSentences({ ...m, d: m.d.trim() }, lang, v.text, { index: i, total: state.m.length, address: state.a });
     previewSentences.push(...sentences);
     const out = medCardHTML(m, i, sentences, offset);
     offset += sentences.length;
@@ -217,7 +219,8 @@ form.addEventListener('click', (e) => {
   const medEl = b.closest('[data-med]');
   const raw = b.dataset.value;
   if (!medEl) {
-    if (group === 'l') state.l = raw;
+    if (group === 'l') { state.l = raw; $('address-field').hidden = raw !== 'ha'; }
+    if (group === 'a') state.a = raw;
     if (group === 'k') state.k = Number(raw);
     b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     changed();
@@ -278,7 +281,7 @@ form.addEventListener('submit', (e) => {
   if (problems.length) {
     err.innerHTML = `<strong>Not ready yet:</strong><ul>${problems.map((p) => `<li>${escapeHTML(p.msg)}</li>`).join('')}</ul>`;
     const p = problems[0];
-    const target = p.med == null ? $(p.field === 'lang' ? 'lang-toggles' : 'checkup-toggles') : document.querySelector(`[data-med="${p.med}"]`);
+    const target = p.med == null ? $({ lang: 'lang-toggles', address: 'address-toggles' }[p.field] || 'checkup-toggles') : document.querySelector(`[data-med="${p.med}"]`);
     target?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     closeReadback();
     syncResult();

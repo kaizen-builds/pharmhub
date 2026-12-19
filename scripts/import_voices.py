@@ -19,10 +19,10 @@ for lang, item in spec.items():
     out.mkdir(parents=True, exist_ok=True)
     clips = {}
     for key, (start, end) in item['cuts'].items():
-        if not key.replace('_', '').isalnum():
+        if not key.replace('_', '').replace('@', '', 1).isalnum():
             raise SystemExit(f'Bad key: {key}')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(start), '-to', str(end), '-i', str(src),
-                        '-ac', '1', '-b:a', '48k', str(out / f'{key}.mp3')], check=True)
-        clips[key] = f'{key}.mp3'
+                        '-ac', '1', '-b:a', '48k', str(out / f"{key.replace('@', '-')}.mp3")], check=True)
+        clips[key] = f"{key.replace('@', '-')}.mp3"
     (out / 'manifest.json').write_text(json.dumps({'clips': clips, 'captions': {}}, indent=1) + '\n')
     print(f'{lang}: {len(clips)} clips')

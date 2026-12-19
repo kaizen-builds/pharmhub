@@ -1,5 +1,5 @@
 // PharmHub service worker: keeps cards usable offline and shows reminders.
-const CACHE = 'pharmhub-v8';
+const CACHE = 'pharmhub-v9';
 const SHELL = [
   '/', '/p', '/pharmacist', '/studio',
   '/css/app.css',

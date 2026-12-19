@@ -2,6 +2,7 @@
 // without an account, opens offline once saved, and never reaches our server.
 //
 // Shape: { v, p: pharmacy, n: patient first name, l: language, i: issued YYYY-MM-DD,
+//          a: Hausa address (f woman, m man, r respectful; optional),
 //          k: weeks to next check-up (0 = none), e: expires YYYY-MM-DD (v2),
 //          m: [[name, qty, unit, times, food, days, warnings], ...] }
 //
@@ -71,6 +72,7 @@ export function validateRx(raw) {
     k: WEEK_OPTIONS.includes(Number(raw.k)) ? Number(raw.k) : 0,
     m: meds,
   };
+  if (['f', 'm', 'r'].includes(raw.a)) rx.a = raw.a; // who the Hausa lines speak to
   if (typeof raw.c === 'string' && /^[A-Za-z0-9_-]{16}$/.test(raw.c)) rx.c = raw.c; // id of a signed card
   const longest = addDays(rx.i, 365);
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw.e || '') && Number(raw.v) >= 2) {

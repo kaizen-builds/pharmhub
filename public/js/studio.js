@@ -1,4 +1,4 @@
-import { LANGS, PHRASES, PHRASE_KEYS } from './phrases.js';
+import { LANGS, studioKeys, phraseText, phraseMeaning } from './phrases.js';
 import { idbGet, idbSet, idbDelete, idbEntries } from './idb.js';
 import { forgetLocal } from './voice.js';
 import { ICONS } from './icons.js';
@@ -17,6 +17,7 @@ const store = {
 // Pidgin and Igbo first: English already works with the phone's voice.
 const STUDIO_LANGS = ['pcm', 'ig', 'yo', 'ha', 'en'].map((c) => LANGS.find((l) => l.code === c));
 let lang = store.get('pharmhub:studio-lang') || 'pcm';
+const keysFor = () => studioKeys(lang); // Hausa adds the lines for a woman and the respectful lines
 let current = 0;
 let done = new Set();
 let captions = {};
@@ -36,7 +37,7 @@ function pickMime() {
 }
 
 const extFor = (type) => (type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm');
-const capFor = (key) => captions[key] ?? PHRASES[key][lang];
+const capFor = (key) => captions[key] ?? phraseText(key, lang);
 
 async function load() {
   const clips = await idbEntries('clips', `${lang}/`);
@@ -44,7 +45,7 @@ async function load() {
   const caps = await idbEntries('captions', `${lang}/`);
   captions = {};
   for (const c of caps) captions[c.key.slice(lang.length + 1)] = c.value;
-  const firstTodo = PHRASE_KEYS.findIndex((k) => !done.has(k));
+  const firstTodo = keysFor().findIndex((k) => !done.has(k));
   current = firstTodo === -1 ? 0 : firstTodo;
   renderAll();
 }
@@ -60,13 +61,13 @@ function renderAll() {
     store.set('pharmhub:lang', lang);
     load();
   });
-  $('clips').innerHTML = PHRASE_KEYS.map((k, i) => `
+  $('clips').innerHTML = keysFor().map((k, i) => `
     <li class="clip${done.has(k) ? ' done' : ''}${i === current ? ' current' : ''}" data-i="${i}">
       <span class="dot" aria-hidden="true"></span>
-      <span><span class="clip-text">${escapeHTML(capFor(k))}</span><br><span class="clip-meaning">${escapeHTML(PHRASES[k].meaning)}</span></span>
+      <span><span class="clip-text">${escapeHTML(capFor(k))}</span><br><span class="clip-meaning">${escapeHTML(phraseMeaning(k, lang))}</span></span>
       <span class="clip-actions">
-        ${done.has(k) ? `<button class="icon-btn" type="button" data-play="${k}" aria-label="Play ${escapeHTML(PHRASES[k].meaning)}">${ICONS.play}</button>
-        <button class="icon-btn" type="button" data-del="${k}" aria-label="Delete recording of ${escapeHTML(PHRASES[k].meaning)}">${ICONS.trash}</button>` : ''}
+        ${done.has(k) ? `<button class="icon-btn" type="button" data-play="${k}" aria-label="Play ${escapeHTML(phraseMeaning(k, lang))}">${ICONS.play}</button>
+        <button class="icon-btn" type="button" data-del="${k}" aria-label="Delete recording of ${escapeHTML(phraseMeaning(k, lang))}">${ICONS.trash}</button>` : ''}
       </span>
     </li>`).join('');
   renderBooth();
@@ -75,7 +76,7 @@ function renderAll() {
 
 function renderProgress() {
   const n = done.size;
-  const total = PHRASE_KEYS.length;
+  const total = keysFor().length;
   const label = STUDIO_LANGS.find((l) => l.code === lang).label;
   $('progress-text').textContent = `${n} of ${total} ${label} phrases recorded`;
   $('progress-bar').style.width = `${(n / total) * 100}%`;
@@ -84,8 +85,8 @@ function renderProgress() {
 }
 
 function renderBooth() {
-  const key = PHRASE_KEYS[current];
-  $('meaning').textContent = `${current + 1} of ${PHRASE_KEYS.length}: ${PHRASES[key].meaning}`;
+  const key = keysFor()[current];
+  $('meaning').textContent = `${current + 1} of ${keysFor().length}: ${phraseMeaning(key, lang)}`;
   $('say-this').textContent = capFor(key);
   $('caption').value = capFor(key);
   const recording = recorder && recorder.state === 'recording';
@@ -99,7 +100,7 @@ function renderBooth() {
 
 function select(i) {
   if (recorder && recorder.state === 'recording') return;
-  current = Math.max(0, Math.min(PHRASE_KEYS.length - 1, i));
+  current = Math.max(0, Math.min(keysFor().length - 1, i));
   renderBooth();
   document.querySelector(`.clip[data-i="${current}"]`)?.scrollIntoView({ block: 'nearest' });
 }
@@ -148,7 +149,7 @@ function stopRecording(keep = true) {
 }
 
 async function saveRecording() {
-  const key = PHRASE_KEYS[current];
+  const key = keysFor()[current];
   const type = recorder.mimeType || 'audio/webm';
   recorder = null;
   $('timer').textContent = '';
@@ -158,7 +159,7 @@ async function saveRecording() {
   await idbSet('clips', `${lang}/${key}`, { blob, type, ext: extFor(type), at: Date.now() });
   forgetLocal(lang);
   done.add(key);
-  const nextTodo = PHRASE_KEYS.findIndex((k, i) => i > current && !done.has(k));
+  const nextTodo = keysFor().findIndex((k, i) => i > current && !done.has(k));
   if (nextTodo !== -1) current = nextTodo;
   renderAll();
   toast('Saved');
@@ -169,20 +170,20 @@ $('rec').addEventListener('click', () => {
   if (recorder && recorder.state === 'recording') stopRecording(true);
   else startRecording();
 });
-$('play').addEventListener('click', () => playKey(PHRASE_KEYS[current]));
+$('play').addEventListener('click', () => playKey(keysFor()[current]));
 $('next').addEventListener('click', () => select(current + 1));
 
 let captionTimer;
 $('caption').addEventListener('input', (e) => {
-  const key = PHRASE_KEYS[current];
+  const key = keysFor()[current];
   const value = e.target.value.trim();
-  captions[key] = value || PHRASES[key][lang];
+  captions[key] = value || phraseText(key, lang);
   $('say-this').textContent = capFor(key);
   const li = document.querySelector(`.clip[data-i="${current}"] .clip-text`);
   if (li) li.textContent = capFor(key);
   clearTimeout(captionTimer);
   captionTimer = setTimeout(async () => {
-    if (value && value !== PHRASES[key][lang]) await idbSet('captions', `${lang}/${key}`, value);
+    if (value && value !== phraseText(key, lang)) await idbSet('captions', `${lang}/${key}`, value);
     else await idbDelete('captions', `${lang}/${key}`);
     forgetLocal(lang);
   }, 400);
@@ -212,18 +213,18 @@ document.addEventListener('keydown', (e) => {
 
 $('download').addEventListener('click', async () => {
   const status = $('dl-status');
-  if (typeof window.JSZip !== 'function') { status.textContent = 'The download tool didn't load. Reload this page and try again.'; status.className = 'status err'; return; }
+  if (typeof window.JSZip !== 'function') { status.textContent = "The download tool didn't load. Reload this page and try again."; status.className = 'status err'; return; }
   const zip = new window.JSZip();
   const folder = zip.folder(lang);
   const manifest = { clips: {}, captions: {} };
   const clips = await idbEntries('clips', `${lang}/`);
   for (const { key, value } of clips) {
     const k = key.slice(lang.length + 1);
-    const file = `${k}.${value.ext || extFor(value.type || '')}`;
+    const file = `${k.replace('@', '-')}.${value.ext || extFor(value.type || '')}`;
     folder.file(file, value.blob);
     manifest.clips[k] = file;
   }
-  for (const k of PHRASE_KEYS) manifest.captions[k] = capFor(k);
+  for (const k of keysFor()) manifest.captions[k] = capFor(k);
   folder.file('manifest.json', JSON.stringify(manifest, null, 2));
   const blob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(blob);

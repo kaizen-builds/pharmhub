@@ -3,7 +3,7 @@
 // Igbo puts it after the noun ("mkpụrụ ọgwụ abụọ") except for one and half ("otu mkpụrụ ọgwụ").
 // Yoruba and Hausa put it after the noun ("hóró òògùn méjì", "ƙwaya biyu") except for half.
 
-import { UNITS, TIMES, FOOD, WARNINGS, numKey } from './phrases.js';
+import { UNITS, TIMES, FOOD, WARNINGS, numKey, variantKey, spokenName } from './phrases.js';
 
 const ORDINALS = ['med_first', 'med_second', 'med_third', 'med_fourth'];
 
@@ -13,8 +13,12 @@ function countFirst(lang, n) {
   return true;
 }
 
+// The address (Hausa "ki", "ka" or "ku") picks the right recording for each phrase.
+let addr = null;
+let curLang = 'en';
 function tok(key, text, sep = ' ') {
-  return { key, text: text(key), sep };
+  const k = variantKey(key, curLang, addr);
+  return { key: k, text: text(k), sep };
 }
 
 function countPhrase(lang, n, wordOne, wordMany, text) {
@@ -24,12 +28,21 @@ function countPhrase(lang, n, wordOne, wordMany, text) {
 }
 
 // One medicine: an optional ordinal, the dose sentence, the course, then warnings.
-export function medSentences(med, lang, text, { index = 0, total = 1, seg = index } = {}) {
+// The name token has no recording: the phone's voice says it, with units read out in full.
+export function medSentences(med, lang, text, { index = 0, total = 1, seg = index, address = null } = {}) {
+  addr = address; curLang = lang;
   const out = [];
-  if (total > 1 && ORDINALS[index]) out.push({ seg, tokens: [tok(ORDINALS[index], text)] });
+  const name = { key: `name:${index}`, text: med.d, say: spokenName(med.d), sep: ' ' };
+  if (total > 1 && ORDINALS[index]) {
+    const ord = tok(ORDINALS[index], text);
+    out.push({ seg, tokens: [{ ...ord, text: ord.text.replace(/[.:]\s*$/, '') }, { ...name, sep: ': ' }] });
+  } else {
+    out.push({ seg, tokens: [tok('med_name', text), name] });
+  }
 
   const unit = UNITS[med.u];
   const dose = [tok('take', text), ...countPhrase(lang, med.q, unit.one, med.q > 1 ? unit.many : unit.one, text)];
+  if (med.x !== 1) dose.push(tok('every_day', text)); // "every day in the morning": every morning, said plainly
   const times = ['m', 'a', 'n'].filter((c) => med.t.includes(c)).map((c) => TIMES[c].key);
   times.forEach((key, i) => {
     if (i === 0) dose.push(tok(key, text));
@@ -53,6 +66,7 @@ export function medSentences(med, lang, text, { index = 0, total = 1, seg = inde
 
 export function checkupSentences(rx, lang, text) {
   if (!rx.k) return [];
+  addr = rx.a; curLang = lang;
   return [
     { seg: 'checkup', tokens: [tok('checkup_in', text), ...countPhrase(lang, rx.k, 'word_week', 'word_weeks', text)] },
     { seg: 'checkup', tokens: [tok('checkup_bring', text)] },
@@ -61,12 +75,12 @@ export function checkupSentences(rx, lang, text) {
 
 export function cardScript(rx, lang, text) {
   const total = rx.m.length;
-  return [
-    { seg: 'intro', tokens: [tok('intro', text)] },
-    ...rx.m.flatMap((med, index) => medSentences(med, lang, text, { index, total })),
-    ...checkupSentences(rx, lang, text),
-    { seg: 'done', tokens: [tok('done', text)] },
-  ];
+  addr = rx.a; curLang = lang;
+  const intro = { seg: 'intro', tokens: [tok('intro', text)] };
+  const meds = rx.m.flatMap((med, index) => medSentences(med, lang, text, { index, total, address: rx.a }));
+  const checkup = checkupSentences(rx, lang, text);
+  addr = rx.a; curLang = lang;
+  return [intro, ...meds, ...checkup, { seg: 'done', tokens: [tok('done', text)] }];
 }
 
 // Plain-text caption for a sentence: joins tokens, capitalises, ends with a full stop.

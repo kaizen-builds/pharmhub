@@ -1,21 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UI, ui, missingUI } from '../public/js/ui.js';
+import { UI, ui, missingUI, SAFETY_KEYS } from '../public/js/ui.js';
 
-test('English has every UI string', () => {
-  assert.equal(missingUI('en').length, 0);
-  for (const v of Object.values(UI.en)) assert.ok(typeof v === 'string' && v.length > 0);
+test('every language has every patient string, safety notes included', () => {
+  for (const lang of Object.keys(UI)) assert.deepEqual(missingUI(lang), [], lang);
+  for (const lang of ['pcm', 'ig', 'yo', 'ha']) {
+    for (const k of SAFETY_KEYS) assert.notEqual(ui(lang, k), UI.en[k], `${lang} ${k}`);
+    assert.ok(UI[lang].draft.length > 20, `${lang} says it is a draft`);
+  }
 });
 
-test('missing phrases fall back to English and are reported', () => {
-  assert.equal(ui('ha', 'turnOn'), UI.en.turnOn);
-  assert.ok(missingUI('ha').includes('turnOn'));
+test('placeholders are filled in, and unknown keys fall back to English', () => {
+  assert.equal(ui('ha', 'forDays', { n: 5 }), 'Na kwana 5');
+  assert.match(ui('yo', 'privacy', { date: '01/02/2027' }), /01\/02\/2027/);
   assert.equal(ui('xx', 'stop'), UI.en.stop);
+  for (const lang of Object.keys(UI)) for (const v of Object.values(UI[lang])) assert.doesNotMatch(v, /\{(name|p|date|n|dose|lang)\}x/);
 });
 
-test('translated phrases are used where they exist', () => {
-  assert.notEqual(ui('pcm', 'turnOn'), UI.en.turnOn);
-  assert.ok(!missingUI('pcm').includes('turnOn'));
+test('Hausa page text never uses the masculine "ka" forms', () => {
+  for (const [k, v] of Object.entries(UI.ha)) assert.doesNotMatch(v, /\b(ka|maganinka|katinka)\b/i, k);
 });
 
 test('no em dashes in any UI string', () => {

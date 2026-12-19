@@ -102,7 +102,24 @@ let state = { rx: null }; // filled by openCard() below
 let lang = 'en';
 let script = [];
 
-function emptyHTML({ broken, expired, wasSaved, cleared, forged, revoked }) {
+// Dates: English month names for English, numbers everywhere else so nothing needs translating.
+const dateIn = (l, d, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => (l === 'en' ? formatDate(d, opts) : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }));
+// A safety line in the patient's language, with the English underneath while translations are drafts.
+const safe = (key, vars = {}) => `${escapeHTML(ui(lang, key, vars))}${lang !== 'en' ? `<span class="en-copy" lang="en">${escapeHTML(ui('en', key, vars))}</span>` : ''}`;
+const L = (key, vars) => escapeHTML(ui(lang, key, vars));
+
+function emptyHTML(st) {
+  if (lang !== 'en') {
+    const { broken, expired, cleared, forged, revoked } = st;
+    const k = forged ? 'forged' : revoked ? 'revoked' : broken ? 'broken' : expired ? 'expired' : cleared ? 'cleared' : 'empty';
+    const date = expired ? dateIn(lang, parseISO(expired)) : '';
+    const body = ['forged', 'revoked', 'expired'].includes(k) ? safe(`${k}P`, { date }) : L(`${k}P`, { date });
+    return `<div class="empty"><h1>${L(`${k}H`)}</h1><p>${body}</p><a class="btn btn-blue" href="/p#sample">${L('sample')}</a></div>`;
+  }
+  return emptyHTMLen(st);
+}
+
+function emptyHTMLen({ broken, expired, wasSaved, cleared, forged, revoked }) {
   let h = 'No medicine card on this phone yet';
   let p = 'Scan the QR code your pharmacy gave you. The card opens here and stays on this phone until it expires.';
   if (forged) {
@@ -170,7 +187,11 @@ const REMINDER_TEXT = {
   ig: { title: 'Oge iji ṅụọ ọgwụ gị eruola', m: 'Ọgwụ ụtụtụ gị.', a: 'Ọgwụ ehihie gị.', n: 'Ọgwụ abalị gị.', tap: 'Pịa ebe a ka ị nụ otú ị ga-esi aṅụ ya.' },
   yo: { title: 'Àkókò ti tó láti lo òògùn rẹ', m: 'Òògùn àárọ̀ rẹ.', a: 'Òògùn ọ̀sán rẹ.', n: 'Òògùn alẹ́ rẹ.', tap: 'Tẹ ibí láti gbọ́ bí o ṣe máa lò ó.' },
   ha: { title: 'Lokacin shan maganinka ya yi', m: 'Maganinka na safe.', a: 'Maganinka na rana.', n: 'Maganinka na dare.', tap: 'Taɓa nan don jin yadda za ka sha shi.' },
+  'ha@f': { title: 'Lokacin shan maganinki ya yi', m: 'Maganinki na safe.', a: 'Maganinki na rana.', n: 'Maganinki na dare.', tap: 'Taɓa nan don jin yadda za ki sha shi.' },
+  'ha@r': { title: 'Lokacin shan maganinku ya yi', m: 'Maganinku na safe.', a: 'Maganinku na rana.', n: 'Maganinku na dare.', tap: 'Taɓa nan don jin yadda za ku sha shi.' },
 };
+// Hausa reminders follow the card's address; with none, the respectful form.
+const reminderText = (l, a) => (l === 'ha' ? REMINDER_TEXT[a === 'm' ? 'ha' : a === 'f' ? 'ha@f' : 'ha@r'] : REMINDER_TEXT[l] || REMINDER_TEXT.en);
 const usedSlots = (rx) => ['m', 'a', 'n'].filter((k) => rx.m.some((med) => med.t.includes(k)));
 
 function reminderState() {
@@ -205,7 +226,7 @@ function slotBanner(rx) {
     <span class="slot-banner-icon">${ICONS[SLOT_INFO[slot].icon]}</span>
     <div><h2 id="sb-h">Time for your ${SLOT_INFO[slot].label.toLowerCase()} medicine</h2>
     <p>${meds.map((m) => escapeHTML(m.d)).join(', ')}</p></div>
-    <button class="say-btn" type="button" id="slot-listen" aria-pressed="false">${ICONS.play}<span>Listen</span></button>
+    <button class="say-btn" type="button" id="slot-listen" aria-pressed="false">${ICONS.play}<span>${L('listen')}</span></button>
   </section>`;
 }
 
@@ -221,7 +242,7 @@ async function render() {
   const meds = rx.m.map((med, i) => {
     const first = script.findIndex((s) => s.seg === i);
     const mine = script.filter((s) => s.seg === i);
-    return medCardHTML(med, i, mine, first);
+    return medCardHTML(med, i, mine, first, { lang, address: rx.a });
   }).join('');
 
   const date = checkupDate(rx);
@@ -232,20 +253,24 @@ async function render() {
   const days = date ? Math.round((date - parseISO(todayISO())) / 86400000) : 0;
 
   const missing = missingUI(lang);
-  const uiNote = lang !== 'en' && missing.length
-    ? `<p class="ui-fallback">Buttons and some notes are in English for now. The instructions are spoken in ${langLabel}.</p>` : '';
+  const uiNote = lang === 'en' ? '' : missing.length
+    ? `<p class="ui-fallback">Some notes are in English for now. The instructions are spoken in ${langLabel}.</p>`
+    : `<p class="ui-fallback">${L('draft')}</p>`;
   const sigNote = sample ? '' : state.sig === 'valid'
-    ? `<div class="card-alert ok">${ICONS.check}<div>Signed by ${escapeHTML(rx.p)} and checked on this phone.${state.revocation === 'unknown' ? ' Not online, so we could not check whether the pharmacy cancelled it.' : ''}</div></div>`
+    ? `<div class="card-alert ok">${ICONS.check}<div>${L('signed', { p: rx.p })}${state.revocation === 'unknown' ? ` ${L('noRevokeCheck')}` : ''}</div></div>`
     : state.sig === 'unchecked'
-      ? `<div class="card-alert info">${ICONS.alert}<div>This card is signed, but this phone has not been online yet to check the signature.</div></div>`
-      : `<div class="card-alert danger">${ICONS.alert}<div>Unsigned card. Anyone could have changed it. Check every dose with your pharmacist before you take it.</div></div>`;
+      ? `<div class="card-alert info">${ICONS.alert}<div>${L('unchecked')}</div></div>`
+      : `<div class="card-alert danger">${ICONS.alert}<div>${safe('unsigned')}</div></div>`;
+  const savedText = lang === 'en' && fromSaved !== true
+    ? `This card was saved on this phone on ${formatDate(new Date(fromSaved), { day: 'numeric', month: 'long' })}. If it isn't yours, clear it.`
+    : ui(lang, 'saved');
   const notices = sample ? '' : `${sigNote}
-    ${fromSaved ? `<div class="card-alert info">${ICONS.alert}<div>This card was saved on this phone${fromSaved === true ? '' : ` on ${formatDate(new Date(fromSaved), { day: 'numeric', month: 'long' })}`}. If it isn't yours, clear it.<br><button class="btn btn-small btn-quiet" type="button" data-clear>${ui('en', 'clear')}</button></div></div>` : ''}
-    <div class="card-alert warn">${ICONS.alert}<div>Anyone who has this card's link or QR code can read it. Don't forward it. It stops opening after ${longDate(rx.e)}.${rx.legacy ? ' (This card was made before cards had an end date, so one was added.)' : ''}</div></div>`;
+    ${fromSaved ? `<div class="card-alert info">${ICONS.alert}<div>${escapeHTML(savedText)}<br><button class="btn btn-small btn-quiet" type="button" data-clear>${L('clear')}</button></div></div>` : ''}
+    <div class="card-alert warn">${ICONS.alert}<div>${safe('privacy', { date: lang === 'en' ? longDate(rx.e) : dateIn(lang, parseISO(rx.e)) })}${rx.legacy ? ' (This card was made before cards had an end date, so one was added.)' : ''}</div></div>`;
 
   let note = '';
-  if (v.recorded === 0) note = `${langLabel} recordings aren't added yet, so your phone's own voice reads this card for now.`;
-  else if (v.recorded < v.total) note = `A few words use your phone's own voice until every ${langLabel} recording is added.`;
+  if (v.recorded === 0) note = L('voiceNone', { lang: langLabel });
+  else if (v.recorded < v.total) note = L('voiceSome', { lang: langLabel });
 
   app.innerHTML = `<div class="card-sky"><div class="card-page">
     <div class="card-head">
@@ -253,8 +278,8 @@ async function render() {
       <div class="size-pick" role="group" aria-label="Text size">${SIZES.map(([k, l, name]) => `<button type="button" data-size="${k}" aria-label="${name}" aria-pressed="${document.documentElement.dataset.size === k}">${l}</button>`).join('')}</div>
     </div>
     <div class="card-title">
-      <h1>${rx.n ? `Medicine card for ${escapeHTML(rx.n)}` : 'Your medicine card'}</h1>
-      <p>${rx.p ? `From ${escapeHTML(rx.p)}, ` : ''}given ${formatDate(parseISO(rx.i), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <h1>${rx.n ? L('cardFor', { name: rx.n }) : L('yourCard')}</h1>
+      <p>${rx.p ? `${escapeHTML(rx.p)}, ` : ''}${dateIn(lang, parseISO(rx.i))}</p>
     </div>
     <h2 class="pick-label" id="lang-h">${ui(lang, 'chooseLang')}</h2>
     <div class="lang-pick" role="group" aria-labelledby="lang-h">${LANGS.map((l) => `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === lang}">${l.code === lang ? ICONS.check : ''}${l.label}</button>`).join('')}</div>
@@ -269,19 +294,19 @@ async function render() {
 
     ${date ? `<section class="panel-card" data-seg="checkup" aria-labelledby="ck-h">
       <h2 id="ck-h">${ICONS.calendar}${ui(lang, 'checkup')}</h2>
-      <div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <p>${days > 0 ? `In ${days} day${days === 1 ? '' : 's'}. ` : days === 0 ? 'Today. ' : ''}${escapeHTML(ui(lang, 'bring'))}</p>
-      <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="Hear when your next check-up is" aria-pressed="false">${ICONS.play}<span>Listen</span></button><div class="say-text"><p>${checkupCaption}</p></div></div>
+      <div class="big-date">${lang === 'en' ? formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) : dateIn(lang, date)}</div>
+      <p>${days > 1 ? `${L('inDays', { n: days })} ` : days === 1 ? `${L('inDay')} ` : days === 0 ? `${L('today')} ` : ''}${L('bring')}</p>
+      <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="${L('listen')}: ${L('checkup')}" aria-pressed="false">${ICONS.play}<span>${L('listen')}</span></button><div class="say-text"><p>${checkupCaption}</p></div></div>
       <div class="actions">
-        <a class="btn btn-small" href="${gcalLink(rx, date)}" target="_blank" rel="noopener">${ICONS.calendar}Add to Google Calendar</a>
-        <button class="btn btn-small btn-quiet" type="button" id="ics">${ICONS.download}Save to phone calendar</button>
+        <a class="btn btn-small" href="${gcalLink(rx, date)}" target="_blank" rel="noopener">${ICONS.calendar}${L('gcal')}</a>
+        <button class="btn btn-small btn-quiet" type="button" id="ics">${ICONS.download}${L('ics')}</button>
       </div>
     </section>` : ''}
 
     <section class="panel-card" aria-labelledby="rem-h">
       <h2 id="rem-h">${ICONS.bell}${ui(lang, 'reminders')}</h2>
-      <p>Get a nudge on this phone at each dose time, in ${langLabel}. Change the times to fit your day.</p>
-      <div class="rem-times">${usedSlots(rx).map((k) => `<label class="rem-time ${k}"><span>${ICONS[SLOT_INFO[k].icon]}${SLOT_INFO[k].label}</span><input type="time" data-slot="${k}" value="${reminderTimes()[k]}" required></label>`).join('')}</div>
+      <p>${L('remIntro')}</p>
+      <div class="rem-times">${usedSlots(rx).map((k) => `<label class="rem-time ${k}"><span>${ICONS[SLOT_INFO[k].icon]}${L(`slot_${k}`)}</span><input type="time" data-slot="${k}" value="${reminderTimes()[k]}" required></label>`).join('')}</div>
       <div class="actions">
         <button class="btn btn-blue" type="button" id="rem-on">${ICONS.bell}${remindersOnHere() ? ui(lang, 'saveTimes') : ui(lang, 'turnOn')}</button>
         ${remindersOnHere() ? `<button class="btn btn-quiet" type="button" id="rem-off">${ui(lang, 'turnOff')}</button>` : ''}
@@ -296,14 +321,14 @@ async function render() {
 
     <section class="panel-card" aria-labelledby="gk-h">
       <h2 id="gk-h">${ICONS.alert}${ui(lang, 'goodToKnow')}</h2>
-      <p>${ui(lang, 'missed')}</p>
-      <p>${ui(lang, 'storage')}</p>
-      <p><strong>${ui(lang, 'help')}</strong></p>
-      <p class="voice-note">General advice in English only. Not yet reviewed by a pharmacist for every medicine.</p>
+      <p>${safe('missed')}</p>
+      <p>${safe('storage')}</p>
+      <p><strong>${safe('help')}</strong></p>
+      <p class="voice-note">${L('general')}</p>
     </section>
 
-    <p class="voice-note" style="margin-top:22px">${ui(lang, 'ask')}</p>
-    ${sample ? '' : `<p style="margin-top:14px"><button class="btn btn-small btn-quiet" type="button" data-clear>${ui('en', 'clear')}</button></p>`}
+    <p class="voice-note" style="margin-top:22px">${L('ask')}</p>
+    ${sample ? '' : `<p style="margin-top:14px"><button class="btn btn-small btn-quiet" type="button" data-clear>${L('clear')}</button></p>`}
     </div>`;
 
   wire();
@@ -397,7 +422,7 @@ function wire() {
   app.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.sure !== 'yes') {
       b.dataset.sure = 'yes';
-      b.textContent = 'Tap again to clear the card and its reminders';
+      b.textContent = ui(lang, 'tapAgain');
       return;
     }
     clearCard();
@@ -518,7 +543,7 @@ async function turnOnReminders() {
     pushStatus('Turning on reminders…');
     const sub = await getSubscription(true);
     const rx = state.rx;
-    const text = REMINDER_TEXT[lang] || REMINDER_TEXT.en;
+    const text = reminderText(lang, state.rx.a);
     const times = { ...reminderTimes() };
     app.querySelectorAll('.rem-times input[data-slot]').forEach((input) => { if (input.value) times[input.dataset.slot] = input.value; });
     const slots = {};
@@ -570,7 +595,7 @@ async function sendTest() {
     const sub = await getSubscription(true);
     const v = await voiceFor(lang);
     const med = state.rx.m[0];
-    const body = caption(medSentences(med, lang, v.text)[0]);
+    const body = caption(medSentences(med, lang, v.text, { address: state.rx.a })[1]); // [0] is the name, [1] the dose
     pushStatus('Sending a test reminder…');
     const res = await fetch('/api/test-push', {
       method: 'POST',
@@ -611,9 +636,12 @@ async function clearCard() {
 
 async function openCard() {
   state = loadCard();
-  if (state.rx && !state.sample && splitCardHash(location.hash).sig) app.innerHTML = '<div class="empty"><h1>Checking this card…</h1></div>';
+  if (state.rx && !state.sample && splitCardHash(location.hash).sig) {
+    const l = store.get('pharmhub:lang') || state.rx.l;
+    app.innerHTML = `<div class="empty"><h1>${escapeHTML(ui(l, 'checking'))}</h1></div>`;
+  }
   state = await checkCard(state);
-  if (state.rx) lang = store.get('pharmhub:lang') || state.rx.l;
+  lang = store.get('pharmhub:lang') || (state.rx ? state.rx.l : 'en');
   render();
 }
 addEventListener('hashchange', openCard);
