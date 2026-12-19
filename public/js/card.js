@@ -1,5 +1,6 @@
 import { LANGS } from './phrases.js';
-import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO } from './rx.js';
+import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO, isExpired } from './rx.js';
+import { ui, missingUI } from './ui.js';
 import { cardScript, medSentences, caption, captionHTML, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
 import { ICONS } from './icons.js';
@@ -20,18 +21,38 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 
+// The card saved on this phone: { code, savedAt }. Older versions stored the bare code.
+function savedCard() {
+  const raw = store.get('pharmhub:card');
+  if (!raw) return null;
+  try { const o = JSON.parse(raw); if (o && o.code) return o; } catch { /* older format */ }
+  return { code: raw, savedAt: null };
+}
+function forgetCard() {
+  try { ['pharmhub:card', 'pharmhub:lang'].forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ }
+}
+const longDate = (iso) => formatDate(parseISO(iso), { day: 'numeric', month: 'long', year: 'numeric' });
+
 function loadCard() {
   const code = decodeURIComponent(location.hash.slice(1));
   if (code === 'sample') return { rx: SAMPLE, sample: true };
   if (code) {
     const rx = decodeRx(code);
-    if (rx) { store.set('pharmhub:card', code); return { rx, sample: false }; }
-    return { rx: null, broken: true };
+    if (!rx) return { rx: null, broken: true };
+    if (isExpired(rx)) {
+      if (savedCard()?.code === code) forgetCard();
+      return { rx: null, expired: rx.e };
+    }
+    const prev = savedCard();
+    store.set('pharmhub:card', JSON.stringify({ code, savedAt: prev?.code === code && prev.savedAt ? prev.savedAt : new Date().toISOString() }));
+    return { rx, sample: false };
   }
-  const saved = store.get('pharmhub:card');
+  const saved = savedCard();
   if (saved) {
-    const rx = decodeRx(saved);
-    if (rx) { history.replaceState(null, '', `#${saved}`); return { rx, sample: false }; }
+    const rx = decodeRx(saved.code);
+    if (rx && isExpired(rx)) { forgetCard(); return { rx: null, expired: rx.e, wasSaved: true }; }
+    // Never reopen a saved card silently: say where it came from, with a way to clear it.
+    if (rx) { history.replaceState(null, '', `#${saved.code}`); return { rx, sample: false, fromSaved: saved.savedAt || true }; }
   }
   return { rx: null };
 }
@@ -40,10 +61,22 @@ let state = loadCard();
 let lang = state.rx ? (store.get('pharmhub:lang') || state.rx.l) : 'en';
 let script = [];
 
-function emptyHTML(broken) {
+function emptyHTML({ broken, expired, wasSaved, cleared }) {
+  let h = 'No medicine card on this phone yet';
+  let p = 'Scan the QR code your pharmacy gave you. The card opens here and stays on this phone until it expires.';
+  if (broken) {
+    h = "This card link doesn't work";
+    p = 'Part of the link is missing or was changed. Scan the QR code on your card again, or ask your pharmacy to resend it.';
+  } else if (expired) {
+    h = 'This card has expired';
+    p = `${wasSaved ? 'The card saved on this phone' : 'This card'} stopped opening after ${longDate(expired)}${wasSaved ? ', so it was removed from this phone' : ''}. Ask your pharmacy for a new card if you still take this medicine.`;
+  } else if (cleared) {
+    h = 'Card cleared from this phone';
+    p = 'The card and its reminders are gone from this phone. Anyone who still has the link can open it again until it expires.';
+  }
   return `<div class="empty">
-      <h1>${broken ? "This card link is incomplete" : 'No medicine card on this phone yet'}</h1>
-      <p>${broken ? 'Part of the link is missing. Scan the QR code on your card again, or ask your pharmacy to resend it.' : 'Scan the QR code your pharmacy gave you. The card opens here and stays on this phone.'}</p>
+      <h1>${h}</h1>
+      <p>${p}</p>
       <a class="btn btn-blue" href="/p#sample">See a sample card</a>
     </div>`;
 }
@@ -131,8 +164,8 @@ function slotBanner(rx) {
 
 async function render() {
   player.stop();
-  const { rx, sample, broken } = state;
-  if (!rx) { app.innerHTML = emptyHTML(broken); return; }
+  const { rx, sample, fromSaved } = state;
+  if (!rx) { app.innerHTML = emptyHTML(state); return; }
 
   const v = await voiceFor(lang);
   script = cardScript(rx, lang, v.text);
@@ -151,6 +184,13 @@ async function render() {
     : '';
   const days = date ? Math.round((date - parseISO(todayISO())) / 86400000) : 0;
 
+  const missing = missingUI(lang);
+  const uiNote = lang !== 'en' && missing.length
+    ? `<p class="ui-fallback">Buttons and some notes are in English for now. The instructions are spoken in ${langLabel}.</p>` : '';
+  const notices = sample ? '' : `
+    ${fromSaved ? `<div class="card-alert info">${ICONS.alert}<div>This card was saved on this phone${fromSaved === true ? '' : ` on ${formatDate(new Date(fromSaved), { day: 'numeric', month: 'long' })}`}. If it isn't yours, clear it.<br><button class="btn btn-small btn-quiet" type="button" data-clear>${ui('en', 'clear')}</button></div></div>` : ''}
+    <div class="card-alert warn">${ICONS.alert}<div>Anyone who has this card's link or QR code can read it. Don't forward it. It stops opening after ${longDate(rx.e)}.${rx.legacy ? ' (This card was made before cards had an end date, so one was added.)' : ''}</div></div>`;
+
   let note = '';
   if (v.recorded === 0) note = `${langLabel} recordings aren't added yet, so your phone's own voice reads this card for now.`;
   else if (v.recorded < v.total) note = `A few words use your phone's own voice until every ${langLabel} recording is added.`;
@@ -164,19 +204,21 @@ async function render() {
       <h1>${rx.n ? `Medicine card for ${escapeHTML(rx.n)}` : 'Your medicine card'}</h1>
       <p>${rx.p ? `From ${escapeHTML(rx.p)}, ` : ''}given ${formatDate(parseISO(rx.i), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     </div>
-    <h2 class="pick-label" id="lang-h">Choose your language</h2>
+    <h2 class="pick-label" id="lang-h">${ui(lang, 'chooseLang')}</h2>
     <div class="lang-pick" role="group" aria-labelledby="lang-h">${LANGS.map((l) => `<button type="button" data-lang="${l.code}" aria-pressed="${l.code === lang}">${l.code === lang ? ICONS.check : ''}${l.label}</button>`).join('')}</div>
-    <button class="listen-all" type="button" id="listen" aria-pressed="false">${ICONS.speaker}<span>Listen to everything</span></button>
+    <button class="listen-all" type="button" id="listen" aria-pressed="false">${ICONS.speaker}<span>${ui(lang, 'listenAll')}</span></button>
     ${note ? `<p class="voice-note">${note}</p>` : ''}
+    ${uiNote}
     </div></div>
     <div class="card-page">
+    ${notices}
     ${slotBanner(rx)}
     <div class="med-list">${meds}</div>
 
     ${date ? `<section class="panel-card" data-seg="checkup" aria-labelledby="ck-h">
-      <h2 id="ck-h">${ICONS.calendar}Next check-up</h2>
+      <h2 id="ck-h">${ICONS.calendar}${ui(lang, 'checkup')}</h2>
       <div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <p>${days > 0 ? `In ${days} day${days === 1 ? '' : 's'}. ` : days === 0 ? 'Today. ' : ''}Bring this card with you.</p>
+      <p>${days > 0 ? `In ${days} day${days === 1 ? '' : 's'}. ` : days === 0 ? 'Today. ' : ''}${escapeHTML(ui(lang, 'bring'))}</p>
       <div class="say"><button class="say-btn" type="button" data-play-seg="checkup" aria-label="Hear when your next check-up is" aria-pressed="false">${ICONS.play}<span>Listen</span></button><div class="say-text"><p>${checkupCaption}</p></div></div>
       <div class="actions">
         <a class="btn btn-small" href="${gcalLink(rx, date)}" target="_blank" rel="noopener">${ICONS.calendar}Add to Google Calendar</a>
@@ -185,18 +227,31 @@ async function render() {
     </section>` : ''}
 
     <section class="panel-card" aria-labelledby="rem-h">
-      <h2 id="rem-h">${ICONS.bell}Dose reminders</h2>
+      <h2 id="rem-h">${ICONS.bell}${ui(lang, 'reminders')}</h2>
       <p>Get a nudge on this phone at each dose time, in ${langLabel}. Change the times to fit your day.</p>
       <div class="rem-times">${usedSlots(rx).map((k) => `<label class="rem-time ${k}"><span>${ICONS[SLOT_INFO[k].icon]}${SLOT_INFO[k].label}</span><input type="time" data-slot="${k}" value="${reminderTimes()[k]}" required></label>`).join('')}</div>
       <div class="actions">
-        <button class="btn btn-blue" type="button" id="rem-on">${ICONS.bell}${remindersOnHere() ? 'Save new times' : 'Turn on reminders'}</button>
-        ${remindersOnHere() ? '<button class="btn btn-quiet" type="button" id="rem-off">Turn off</button>' : ''}
-        <button class="btn btn-small btn-quiet" type="button" id="test-push">Send a test reminder</button>
+        <button class="btn btn-blue" type="button" id="rem-on">${ICONS.bell}${remindersOnHere() ? ui(lang, 'saveTimes') : ui(lang, 'turnOn')}</button>
+        ${remindersOnHere() ? `<button class="btn btn-quiet" type="button" id="rem-off">${ui(lang, 'turnOff')}</button>` : ''}
+        <button class="btn btn-small btn-quiet" type="button" id="test-push">${ui(lang, 'test')}</button>
+      </div>
+      <div class="rem-check">
+        <p id="perm-state"></p>
+        <p id="sched-state"></p>
       </div>
       <p class="status" id="push-status" role="status"></p>
     </section>
 
-    <p class="voice-note" style="margin-top:22px">PharmHub reads out what your pharmacist wrote. If anything is unclear, ask your pharmacist before you take it.</p>
+    <section class="panel-card" aria-labelledby="gk-h">
+      <h2 id="gk-h">${ICONS.alert}${ui(lang, 'goodToKnow')}</h2>
+      <p>${ui(lang, 'missed')}</p>
+      <p>${ui(lang, 'storage')}</p>
+      <p><strong>${ui(lang, 'help')}</strong></p>
+      <p class="voice-note">General advice in English only. Not yet reviewed by a pharmacist for every medicine.</p>
+    </section>
+
+    <p class="voice-note" style="margin-top:22px">${ui(lang, 'ask')}</p>
+    ${sample ? '' : `<p style="margin-top:14px"><button class="btn btn-small btn-quiet" type="button" data-clear>${ui('en', 'clear')}</button></p>`}
     </div>`;
 
   wire();
@@ -207,10 +262,10 @@ function setPlaying(btn, on) {
   if (!btn) return;
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   if (btn.id === 'listen') {
-    btn.querySelector('span').textContent = on ? 'Stop' : 'Listen to everything';
+    btn.querySelector('span').textContent = on ? ui(lang, 'stop') : ui(lang, 'listenAll');
     btn.querySelector('svg').outerHTML = on ? ICONS.pause : ICONS.speaker;
   } else {
-    btn.innerHTML = `${on ? ICONS.pause : ICONS.play}<span>${on ? 'Stop' : 'Listen'}</span>`;
+    btn.innerHTML = `${on ? ICONS.pause : ICONS.play}<span>${on ? ui(lang, 'stop') : ui(lang, 'listen')}</span>`;
   }
 }
 
@@ -287,6 +342,15 @@ function wire() {
     });
   }
 
+  app.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.sure !== 'yes') {
+      b.dataset.sure = 'yes';
+      b.textContent = 'Tap again to clear the card and its reminders';
+      return;
+    }
+    clearCard();
+  }));
+
   app.querySelector('#rem-on').addEventListener('click', turnOnReminders);
   app.querySelector('#rem-off')?.addEventListener('click', turnOffReminders);
   app.querySelector('#test-push').addEventListener('click', sendTest);
@@ -329,9 +393,52 @@ async function getSubscription(create) {
   return sub;
 }
 
+// What the browser says about notifications, shown in plain words.
+function permissionText() {
+  if (!pushSupported()) return 'Notifications: not supported in this browser.';
+  return {
+    granted: 'Notifications: allowed on this phone.',
+    denied: 'Notifications: blocked. Reminders cannot appear until you allow them in browser settings.',
+    default: 'Notifications: not asked yet. Your phone will ask when you turn reminders on.',
+  }[Notification.permission] || '';
+}
+
+function scheduleText() {
+  if (!remindersOnHere()) return 'No reminders are scheduled on this phone.';
+  const t = reminderTimes();
+  const slots = usedSlots(state.rx);
+  const now = new Date();
+  let next = null;
+  for (let add = 0; add < 2 && !next; add += 1) {
+    for (const k of slots) {
+      const [h, m] = t[k].split(':').map(Number);
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, h, m);
+      if (d > now && d <= lastDay(state.rx, k).setHours(23, 59) && (!next || d < next)) next = d;
+    }
+  }
+  const list = slots.map((k) => `${SLOT_INFO[k].label} ${prettyTime(t[k])}`).join(', ');
+  return `Scheduled: ${list}.${next ? ` Next reminder: ${next.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${prettyTime(`${next.getHours()}:${next.getMinutes()}`)}.` : ''} Reminders depend on your phone being online and are not yet tested on every phone.`;
+}
+
+let testTimer = null;
+let testSentAt = 0;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type !== 'push-shown' || !testSentAt) return;
+    clearTimeout(testTimer);
+    testSentAt = 0;
+    const at = new Date(e.data.at);
+    pushStatus(`Test reminder arrived at ${prettyTime(`${at.getHours()}:${at.getMinutes()}`)}. Reminders work on this phone.`, 'ok');
+  });
+}
+
 async function refreshPushUI() {
   const on = app.querySelector('#rem-on');
   if (!on) return;
+  const perm = app.querySelector('#perm-state');
+  const sched = app.querySelector('#sched-state');
+  if (perm) perm.textContent = permissionText();
+  if (sched) sched.textContent = scheduleText();
   if (!pushSupported()) {
     on.disabled = true;
     app.querySelector('#test-push').disabled = true;
@@ -339,7 +446,7 @@ async function refreshPushUI() {
     return;
   }
   if (Notification.permission === 'denied') {
-    pushStatus('Notifications are blocked for this site. Turn them on in your browser settings to get reminders.', 'err');
+    if (perm) perm.classList.add('err');
     return;
   }
   const st = reminderState();
@@ -420,11 +527,34 @@ async function sendTest() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'The reminder could not be sent.');
-    pushStatus('Test reminder sent. It should pop up in a few seconds.', 'ok');
+    const sent = new Date();
+    testSentAt = sent.getTime();
+    pushStatus(`Test sent at ${prettyTime(`${sent.getHours()}:${sent.getMinutes()}`)}. Waiting for it to arrive on this phone…`);
     toast('Test reminder sent');
+    clearTimeout(testTimer);
+    testTimer = setTimeout(() => {
+      if (!testSentAt) return;
+      testSentAt = 0;
+      pushStatus("The test reminder hasn't arrived after 30 seconds. Check that notifications are allowed, the phone is online and not in battery saver, then try again. Until a test arrives, don't rely on reminders.", 'err');
+    }, 30000);
   } catch (err) {
     pushStatus(err.message || 'The reminder could not be sent.', 'err');
   }
+}
+
+async function clearCard() {
+  stopAll();
+  if (remindersOnHere()) {
+    try {
+      const sub = pushSupported() ? await getSubscription(false) : null;
+      if (sub) await fetch('/api/schedule', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+    } catch { /* the schedule also ends on its own when the course ends */ }
+  }
+  forgetCard();
+  store.set('pharmhub:reminders', JSON.stringify({ on: false }));
+  history.replaceState(null, '', '/p');
+  state = { rx: null, cleared: true };
+  render();
 }
 
 addEventListener('hashchange', () => { state = loadCard(); if (state.rx) lang = store.get('pharmhub:lang') || state.rx.l; render(); });

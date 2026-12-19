@@ -1,10 +1,11 @@
 // PharmHub service worker: keeps cards usable offline and shows reminders.
-const CACHE = 'pharmhub-v6';
+const CACHE = 'pharmhub-v7';
 const SHELL = [
   '/', '/p', '/pharmacist', '/studio',
   '/css/app.css',
   '/js/card.js', '/js/landing.js', '/js/pharmacist.js', '/js/studio.js',
   '/js/phrases.js', '/js/rx.js', '/js/script.js', '/js/voice.js', '/js/idb.js', '/js/icons.js', '/js/render.js', '/js/clouds.js',
+  '/js/ui.js', '/js/rxform.js', '/js/formulary.js',
   '/audio/en/manifest.json', '/audio/pcm/manifest.json', '/audio/ig/manifest.json', '/audio/yo/manifest.json', '/audio/ha/manifest.json',
   '/icons/favicon.svg', '/icons/icon-192.png', '/icons/badge-96.png', '/manifest.webmanifest',
 ];
@@ -42,6 +43,9 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   const title = data.title || 'PharmHub';
+  // Tell open pages the reminder was shown, so the card can say it arrived.
+  const tellPages = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((wins) => wins.forEach((w) => w.postMessage({ type: 'push-shown', tag: data.tag || 'pharmhub', at: Date.now() })));
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || 'Time for your medicine.',
     icon: '/icons/icon-192.png',
@@ -50,7 +54,7 @@ self.addEventListener('push', (event) => {
     renotify: true,
     vibrate: [180, 80, 180],
     data: { url: data.url || '/p' },
-  }));
+  }).then(tellPages));
 });
 
 self.addEventListener('notificationclick', (event) => {
