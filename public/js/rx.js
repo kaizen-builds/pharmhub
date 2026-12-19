@@ -71,6 +71,7 @@ export function validateRx(raw) {
     k: WEEK_OPTIONS.includes(Number(raw.k)) ? Number(raw.k) : 0,
     m: meds,
   };
+  if (typeof raw.c === 'string' && /^[A-Za-z0-9_-]{16}$/.test(raw.c)) rx.c = raw.c; // id of a signed card
   const longest = addDays(rx.i, 365);
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw.e || '') && Number(raw.v) >= 2) {
     rx.e = raw.e > longest ? longest : raw.e;
@@ -109,6 +110,16 @@ export function cardExpiry(rx) {
 /** True once the day after the expiry date has started. */
 export function isExpired(rx, today = todayISO()) {
   return Boolean(rx && rx.e && today > rx.e);
+}
+
+/**
+ * A card link is "#<code>" (unsigned) or "#<code>.<signature>" (signed by the PharmHub server).
+ * base64url never contains ".", so the split is unambiguous.
+ */
+export function splitCardHash(hash) {
+  const raw = String(hash || '').replace(/^#/, '');
+  const at = raw.indexOf('.');
+  return at < 0 ? { code: raw, sig: '' } : { code: raw.slice(0, at), sig: raw.slice(at + 1) };
 }
 
 export function decodeRx(code) {

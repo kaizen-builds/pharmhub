@@ -30,13 +30,13 @@ const watch = (page) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/cdnjs|Failed to load resource/.test(m.text())) errors.push(m.text()); });
 };
-const QR_CDN = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
-const routeQR = (ctx) => (process.env.QR_FROM_JSDELIVR ? ctx.route(/cdnjs\.cloudflare\.com\/.*qrcode/, (r) => r.continue({ url: QR_CDN })) : null);
+// Everything a card needs is served by this site: block every other host to prove it.
+const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname), (r) => r.abort());
 
 // ---------- Pharmacist builder ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await routeQR(ctx);
+  await offSite(ctx);
   const p = await ctx.newPage(); watch(p);
   const live = () => p.$$eval('#result-actions a[href], #result-actions button:not([disabled])', (x) => x.length);
   const isStale = () => p.$eval('#result', (r) => r.classList.contains('stale'));
@@ -70,6 +70,7 @@ const routeQR = (ctx) => (process.env.QR_FROM_JSDELIVR ? ctx.route(/cdnjs\.cloud
   await p.click('#confirm-create');
   await p.waitForSelector('#result:not([hidden])');
   await p.waitForTimeout(400);
+  check('QR drawn with no CDN (other hosts blocked)', !!(await p.$('#qr svg')));
   check('card created with live share actions', !(await isStale()) && (await live()) === 4);
   check('privacy note names the expiry', /Anyone who has this link.*stops opening after/s.test(await p.textContent('#privacy')));
   await shot(p, 'builder-created');
@@ -148,6 +149,82 @@ const routeQR = (ctx) => (process.env.QR_FROM_JSDELIVR ? ctx.route(/cdnjs\.cloud
   check('expired card saved on the phone is removed and explained', (await text('.empty')).includes('removed from this phone') && (await p.evaluate(() => localStorage.getItem('pharmhub:card'))) === null);
   await ctx.close();
 }
+
+// ---------- Second-round rules: duplicates, contradictions, shorthand ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const p = await ctx.newPage(); watch(p);
+  const pick = (med, group, value) => p.click(`[data-med="${med}"] button[data-group="${group}"][data-value="${value}"]`);
+  const fill = async (i, name, unit = 'cap', days = '5') => {
+    await p.fill(`[data-name="${i}"]`, name);
+    await pick(i, 'q', 1); await pick(i, 'u', unit); await pick(i, 't', 'm'); await pick(i, 'f', 'a');
+    await p.selectOption(`[data-days="${i}"]`, days);
+  };
+  await p.goto(`${BASE}/pharmacist`);
+  await p.waitForSelector('[data-name="0"]');
+  await p.click('button[data-group="l"][data-value="en"]'); await p.click('button[data-group="k"][data-value="0"]');
+  await fill(0, 'Amoxicillin 500 mg tds');
+  check('shorthand in the name has no override', (await p.textContent('[data-check="0"]')).includes("can't be overridden") && !(await p.$('[data-override="0"]')));
+  await fill(0, 'Amoxicillin 500 mg');
+  await p.click('#add-med'); await fill(1, 'amoxicillin 500mg');
+  check('duplicate medicine flagged on the medicine', (await p.textContent('[data-conflict="1"]')).includes('already medicine 1'));
+  await p.click('#create');
+  check('duplicate blocks the card', (await p.textContent('#form-error')).includes('already medicine 1') && await p.isHidden('#readback'));
+  await p.click('[data-remove="1"]');
+  await pick(0, 'w', 'k');
+  check('"Shake well" on a capsule is flagged', (await p.textContent('[data-conflict="0"]')).includes('Shake well'));
+  await ctx.close();
+}
+
+// ---------- Signed cards, forgery and revocation (needs the API and a test access code) ----------
+if (process.env.TEST_ACCESS) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  await offSite(ctx);
+  const p = await ctx.newPage(); watch(p);
+  const pick = (group, value) => p.click(`[data-med="0"] button[data-group="${group}"][data-value="${value}"]`);
+  const make = async (qty) => {
+    const before = (await p.textContent('#link').catch(() => '')) || '';
+    await p.click('#create'); await p.check('[data-confirm-med="0"]'); await p.click('#confirm-create');
+    await p.waitForFunction((prev) => document.getElementById('signed-note').textContent.length > 0 && !document.getElementById('result').hidden && document.getElementById('link').textContent.trim() !== prev.trim(), before);
+    return (await p.textContent('#link')).trim();
+  };
+  await p.goto(`${BASE}/pharmacist`);
+  await p.waitForSelector('[data-name="0"]');
+  await p.fill('#access', process.env.TEST_ACCESS);
+  await p.fill('[data-name="0"]', 'Amoxicillin 500 mg');
+  await p.click('button[data-group="l"][data-value="en"]'); await p.click('button[data-group="k"][data-value="2"]');
+  await pick('q', 1); await pick('u', 'cap'); await pick('t', 'm'); await pick('t', 'n'); await pick('f', 'a');
+  await p.selectOption('[data-days="0"]', '5');
+  const link1 = await make();
+  check('card is signed by the server for the registered pharmacy', (await p.textContent('#signed-note')).includes('Signed for') && link1.includes('.'));
+
+  const patient = await ctx.newPage(); watch(patient);
+  const open = async (url) => { await patient.goto(`${BASE}/pharmacist`); await patient.goto(url); await patient.waitForFunction(() => !/Checking this card/.test(document.body.textContent)); await patient.waitForTimeout(300); return (await patient.textContent('main')).replace(/\s+/g, ' '); };
+  let t = await open(link1);
+  check('patient phone checks the signature', t.includes('Signed by') && t.includes('checked on this phone'));
+
+  const [base, hash] = link1.split('#');
+  const [code, sig] = hash.split('.');
+  const json = JSON.parse(Buffer.from(code, 'base64url').toString());
+  json.m[0][1] = 4; // forge the dose
+  t = await open(`${base}#${Buffer.from(JSON.stringify(json)).toString('base64url')}.${sig}`);
+  check('a forged dose is refused', t.includes('This card was changed') && !t.includes('4 capsules'));
+
+  await pick('q', 2); // edit, then make the card again: the old signed card is cancelled
+  await make();
+  check('replacing a signed card cancels the old one', (await p.textContent('#signed-note')).includes('previous card was cancelled'));
+  t = await open(link1);
+  check('the old link now says it was cancelled', t.includes('cancelled this card'));
+
+  await p.fill('#access', '');
+  await pick('q', 1);
+  const unsigned = await make();
+  t = await open(unsigned);
+  check('an unsigned card opens with a clear warning', t.includes('Unsigned card') && t.includes('Check every dose'));
+  check('the builder labels it an unsigned demo card', (await p.textContent('#signed-note')).includes('Unsigned demo card'));
+  if (SHOTS) { await patient.goto(link1); await patient.waitForTimeout(900); await shot(patient, 'patient-cancelled'); }
+  await ctx.close();
+} else console.log('SKIP  signed card checks (set TEST_ACCESS and run the server with CARD_SIGNING_KEY and PHARMACY_CODES)');
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();

@@ -1,11 +1,11 @@
 // PharmHub service worker: keeps cards usable offline and shows reminders.
-const CACHE = 'pharmhub-v7';
+const CACHE = 'pharmhub-v8';
 const SHELL = [
   '/', '/p', '/pharmacist', '/studio',
   '/css/app.css',
   '/js/card.js', '/js/landing.js', '/js/pharmacist.js', '/js/studio.js',
   '/js/phrases.js', '/js/rx.js', '/js/script.js', '/js/voice.js', '/js/idb.js', '/js/icons.js', '/js/render.js', '/js/clouds.js',
-  '/js/ui.js', '/js/rxform.js', '/js/formulary.js',
+  '/js/ui.js', '/js/rxform.js', '/js/formulary.js', '/vendor/qrcode-generator-1.4.4.js', '/vendor/jszip-3.10.1.min.js', '/js/cardsig.js',
   '/audio/en/manifest.json', '/audio/pcm/manifest.json', '/audio/ig/manifest.json', '/audio/yo/manifest.json', '/audio/ha/manifest.json',
   '/icons/favicon.svg', '/icons/icon-192.png', '/icons/badge-96.png', '/manifest.webmanifest',
 ];

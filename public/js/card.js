@@ -1,5 +1,6 @@
 import { LANGS } from './phrases.js';
-import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO, isExpired } from './rx.js';
+import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO, isExpired, splitCardHash } from './rx.js';
+import { verifyCard } from './cardsig.js';
 import { ui, missingUI } from './ui.js';
 import { cardScript, medSentences, caption, captionHTML, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
@@ -34,10 +35,10 @@ function forgetCard() {
 const longDate = (iso) => formatDate(parseISO(iso), { day: 'numeric', month: 'long', year: 'numeric' });
 
 function loadCard() {
-  const code = decodeURIComponent(location.hash.slice(1));
+  const code = decodeURIComponent(location.hash.slice(1)); // "<card>" or "<card>.<signature>"
   if (code === 'sample') return { rx: SAMPLE, sample: true };
   if (code) {
-    const rx = decodeRx(code);
+    const rx = decodeRx(splitCardHash(code).code);
     if (!rx) return { rx: null, broken: true };
     if (isExpired(rx)) {
       if (savedCard()?.code === code) forgetCard();
@@ -49,7 +50,7 @@ function loadCard() {
   }
   const saved = savedCard();
   if (saved) {
-    const rx = decodeRx(saved.code);
+    const rx = decodeRx(splitCardHash(saved.code).code);
     if (rx && isExpired(rx)) { forgetCard(); return { rx: null, expired: rx.e, wasSaved: true }; }
     // Never reopen a saved card silently: say where it came from, with a way to clear it.
     if (rx) { history.replaceState(null, '', `#${saved.code}`); return { rx, sample: false, fromSaved: saved.savedAt || true }; }
@@ -57,14 +58,60 @@ function loadCard() {
   return { rx: null };
 }
 
-let state = loadCard();
-let lang = state.rx ? (store.get('pharmhub:lang') || state.rx.l) : 'en';
+// ---- Signature and revocation ----
+const withTimeout = (p, ms = 4000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+
+async function cardKey() {
+  try {
+    const res = await withTimeout(fetch('/api/card-key'));
+    if (res.ok) { const k = await res.json(); store.set('pharmhub:cardkey', JSON.stringify(k)); return k; }
+  } catch { /* offline: use the key saved on an earlier visit */ }
+  try { return JSON.parse(store.get('pharmhub:cardkey') || 'null'); } catch { return null; }
+}
+
+/**
+ * Checks the card's signature and whether its pharmacy cancelled it. A changed card or a cancelled
+ * one is refused (and removed from this phone). An unsigned card opens with a clear warning.
+ */
+async function checkCard(st) {
+  if (!st.rx || st.sample) return st;
+  const full = decodeURIComponent(location.hash.slice(1));
+  const { code, sig } = splitCardHash(full);
+  if (!sig) return { ...st, sig: 'unsigned' };
+  const key = await cardKey();
+  if (!key) return { ...st, sig: 'unchecked' };
+  if (!(await verifyCard(code, sig, key))) {
+    if (savedCard()?.code === full) forgetCard();
+    return { rx: null, forged: true };
+  }
+  if (!st.rx.c) return { ...st, sig: 'valid', revocation: 'unknown' };
+  try {
+    const res = await withTimeout(fetch(`/api/card-status?id=${encodeURIComponent(st.rx.c)}`, { cache: 'no-store' }));
+    const r = await res.json();
+    if (r.revoked) {
+      if (savedCard()?.code === full) forgetCard();
+      return { rx: null, revoked: r.at || true };
+    }
+    return { ...st, sig: 'valid', revocation: res.ok ? 'checked' : 'unknown' };
+  } catch {
+    return { ...st, sig: 'valid', revocation: 'unknown' };
+  }
+}
+
+let state = { rx: null }; // filled by openCard() below
+let lang = 'en';
 let script = [];
 
-function emptyHTML({ broken, expired, wasSaved, cleared }) {
+function emptyHTML({ broken, expired, wasSaved, cleared, forged, revoked }) {
   let h = 'No medicine card on this phone yet';
   let p = 'Scan the QR code your pharmacy gave you. The card opens here and stays on this phone until it expires.';
-  if (broken) {
+  if (forged) {
+    h = 'This card was changed';
+    p = "Its signature doesn't match what the pharmacy signed, so someone changed it after it was made. Don't use it. Ask your pharmacy for the card again.";
+  } else if (revoked) {
+    h = 'Your pharmacy cancelled this card';
+    p = `${revoked === true ? 'It' : `It was cancelled on ${formatDate(new Date(revoked), { day: 'numeric', month: 'long', year: 'numeric' })} and`} no longer applies, usually because the medicine changed. Ask your pharmacy for your new card.`;
+  } else if (broken) {
     h = "This card link doesn't work";
     p = 'Part of the link is missing or was changed. Scan the QR code on your card again, or ask your pharmacy to resend it.';
   } else if (expired) {
@@ -187,7 +234,12 @@ async function render() {
   const missing = missingUI(lang);
   const uiNote = lang !== 'en' && missing.length
     ? `<p class="ui-fallback">Buttons and some notes are in English for now. The instructions are spoken in ${langLabel}.</p>` : '';
-  const notices = sample ? '' : `
+  const sigNote = sample ? '' : state.sig === 'valid'
+    ? `<div class="card-alert ok">${ICONS.check}<div>Signed by ${escapeHTML(rx.p)} and checked on this phone.${state.revocation === 'unknown' ? ' Not online, so we could not check whether the pharmacy cancelled it.' : ''}</div></div>`
+    : state.sig === 'unchecked'
+      ? `<div class="card-alert info">${ICONS.alert}<div>This card is signed, but this phone has not been online yet to check the signature.</div></div>`
+      : `<div class="card-alert danger">${ICONS.alert}<div>Unsigned card. Anyone could have changed it. Check every dose with your pharmacist before you take it.</div></div>`;
+  const notices = sample ? '' : `${sigNote}
     ${fromSaved ? `<div class="card-alert info">${ICONS.alert}<div>This card was saved on this phone${fromSaved === true ? '' : ` on ${formatDate(new Date(fromSaved), { day: 'numeric', month: 'long' })}`}. If it isn't yours, clear it.<br><button class="btn btn-small btn-quiet" type="button" data-clear>${ui('en', 'clear')}</button></div></div>` : ''}
     <div class="card-alert warn">${ICONS.alert}<div>Anyone who has this card's link or QR code can read it. Don't forward it. It stops opening after ${longDate(rx.e)}.${rx.legacy ? ' (This card was made before cards had an end date, so one was added.)' : ''}</div></div>`;
 
@@ -557,5 +609,12 @@ async function clearCard() {
   render();
 }
 
-addEventListener('hashchange', () => { state = loadCard(); if (state.rx) lang = store.get('pharmhub:lang') || state.rx.l; render(); });
-render();
+async function openCard() {
+  state = loadCard();
+  if (state.rx && !state.sample && splitCardHash(location.hash).sig) app.innerHTML = '<div class="empty"><h1>Checking this card…</h1></div>';
+  state = await checkCard(state);
+  if (state.rx) lang = store.get('pharmhub:lang') || state.rx.l;
+  render();
+}
+addEventListener('hashchange', openCard);
+openCard();

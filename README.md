@@ -276,8 +276,8 @@ Nothing below has happened yet. These are the measures we will report, with real
 - **Plain HTML, CSS and JavaScript modules**: no framework and no build step, so the card loads fast on cheap Android phones and slow networks
 - **[Vercel](https://vercel.com)**: hosting, Functions for the API, and Cron Jobs
 - **[web-push](https://github.com/web-push-libs/web-push)**: Web Push notifications with VAPID
-- **[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)**: QR codes for the patient cards (from cdnjs)
-- **[JSZip](https://stuk.github.io/jszip/)**: zipping studio recordings for download (from cdnjs)
+- **[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)**: QR codes for the patient cards (vendored in `public/vendor`, no CDN)
+- **[JSZip](https://stuk.github.io/jszip/)**: zipping studio recordings for download (vendored in `public/vendor`, no CDN)
 - **Web Speech API, MediaRecorder, IndexedDB, Service Workers and the Push API**: built into the browser
 - **[Spitch](https://spitch.app)**: the Nigerian voices for all five languages
 - **[Inter](https://rsms.me/inter/) and [Kalam](https://fonts.google.com/specimen/Kalam)** from Google Fonts

@@ -580,3 +580,8 @@ fieldset.field { border: 0; padding: 0; margin: 0 0 16px; }
 .rem-check .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .rem-check p { margin: 0; }
 .rem-check .err { color: var(--red, #c62828); font-weight: 600; }
+.privacy-note.signed { color: var(--ok, #157347); }
+.privacy-note.unsigned { color: var(--danger); font-weight: 600; }
+.privacy-note .btn { margin-top: 6px; }
+.card-alert.ok { background: #e7f6ec; color: #14532d; }
+.card-alert.danger { background: var(--coral-soft); color: var(--danger); font-weight: 600; }

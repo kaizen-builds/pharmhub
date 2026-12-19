@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Kalam:wght@400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+  <script src="/vendor/qrcode-generator-1.4.4.js" defer></script>
 </head>
 <body class="tinted">
   <header id="site-head"></header>
@@ -31,6 +31,8 @@
             <label class="field"><span>Pharmacy or clinic name</span><input type="text" id="pharmacy" maxlength="60" autocomplete="organization" placeholder="e.g. Grace Pharmacy, Yaba"></label>
             <label class="field"><span>Patient's first name (optional)</span><input type="text" id="patient" maxlength="40" autocomplete="off" placeholder="e.g. Mama Chioma"></label>
           </div>
+          <label class="field"><span>Pharmacy access code (signs the card)</span><input type="password" id="access" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Leave empty for an unsigned demo card"></label>
+          <p class="field-note" id="access-note">With your pharmacy's code, the PharmHub server signs the card, so a changed dose or date is refused on the patient's phone, and you can cancel the card later. Kept for this browser tab only.</p>
           <fieldset class="field"><legend>Language the patient understands best</legend><div class="toggles" id="lang-toggles"></div></fieldset>
           <fieldset class="field"><legend>Next check-up</legend><div class="toggles" id="checkup-toggles"></div></fieldset>
         </section>
@@ -57,6 +59,7 @@
               <p><strong>Scan with the patient's phone camera,</strong> or send the link on WhatsApp. The card opens in the browser, no app needed.</p>
               <p class="link" id="link"></p>
               <p class="privacy-note" id="privacy"></p>
+              <p class="privacy-note" id="signed-note"></p>
               <div class="actions" id="result-actions"></div>
               <p class="stale-note" id="stale" role="alert" hidden></p>
             </div>

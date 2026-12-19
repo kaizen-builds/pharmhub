@@ -212,7 +212,7 @@ document.addEventListener('keydown', (e) => {
 
 $('download').addEventListener('click', async () => {
   const status = $('dl-status');
-  if (typeof window.JSZip !== 'function') { status.textContent = 'Downloading needs an internet connection. Try again when you are online.'; status.className = 'status err'; return; }
+  if (typeof window.JSZip !== 'function') { status.textContent = 'The download tool didn't load. Reload this page and try again.'; status.className = 'status err'; return; }
   const zip = new window.JSZip();
   const folder = zip.folder(lang);
   const manifest = { clips: {}, captions: {} };

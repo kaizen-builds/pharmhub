@@ -17,10 +17,28 @@ const store = {
 
 // Nothing clinical starts filled in: the pharmacist chooses every value (see rxform.js).
 const state = initialState(store.get('pharmhub:pharmacy') || '');
+const $ = (id) => document.getElementById(id);
 let createdCode = null; // the exact card behind the QR code on screen
 let createdDay = null;
+let signed = null; // { id, pharmacy } of the signed card on screen, so it can be cancelled
+const accessInput = $('access');
+try { accessInput.value = sessionStorage.getItem('pharmhub:access') || ''; } catch { /* private mode */ }
+accessInput.addEventListener('input', () => { try { sessionStorage.setItem('pharmhub:access', accessInput.value.trim()); } catch { /* ignore */ } });
 
-const $ = (id) => document.getElementById(id);
+async function api(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `The server said no (${res.status}).`);
+  return data;
+}
+
+/** Cancels the signed card on screen (when it is replaced, or on request). Returns true if cancelled. */
+async function cancelSigned() {
+  if (!signed) return false;
+  const { id } = signed;
+  try { await api('/api/revoke', { id, access: accessInput.value.trim() }); signed = null; return true; } catch { return false; }
+}
+
 const pharmacyInput = $('pharmacy');
 const patientInput = $('patient');
 pharmacyInput.value = state.p;
@@ -288,7 +306,12 @@ function openReadback() {
     </div>`;
   el.hidden = false;
   $('confirm-back').addEventListener('click', () => { closeReadback(); $('create').scrollIntoView({ block: 'center' }); });
-  $('confirm-create').addEventListener('click', createCard);
+  $('confirm-create').addEventListener('click', () => {
+    const btn = $('confirm-create');
+    btn.disabled = true;
+    btn.textContent = 'Creating…';
+    createCard().finally(() => { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Create the card'; } });
+  });
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -308,18 +331,50 @@ function qrSVG(text) {
   return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
 
-function createCard() {
+async function createCard() {
   if (formProblems(state).length) return; // the form changed under the read-back
   const today = todayISO();
   const rx = buildRx(state, today);
-  createdCode = cardCode(state, today);
+  const local = cardCode(state, today);
+  const access = accessInput.value.trim();
+  let hash = local;
+  let replaced = false;
+  let sig = null;
+  if (access) {
+    try {
+      sig = await api('/api/sign', { code: local, access });
+    } catch (err) {
+      $('form-error').innerHTML = `<strong>The card was not signed:</strong> ${escapeHTML(err.message)} Check the access code, or clear it to make an unsigned demo card.`;
+      $('form-error').scrollIntoView({ block: 'center' });
+      return;
+    }
+    hash = `${sig.code}.${sig.sig}`;
+    rx.p = sig.pharmacy;
+  }
+  // A new card replaces the one on screen: cancel the old signed one so its link stops working.
+  if (signed) replaced = await cancelSigned();
+  signed = sig ? { id: sig.id, pharmacy: sig.pharmacy } : null;
+  createdCode = local;
   createdDay = today;
-  const url = `${location.origin}/p#${createdCode}`;
+  const url = `${location.origin}/p#${hash}`;
   const svg = qrSVG(url);
   $('qr').innerHTML = svg || '<p class="status err">The QR code needs an internet connection to draw. The link below still works.</p>';
   $('link').textContent = url;
   const until = formatDate(parseISO(rx.e), { day: 'numeric', month: 'long', year: 'numeric' });
   $('privacy').innerHTML = `${ICONS.alert}<span>Anyone who has this link can read the card. Send it only to the patient or their carer. It stops opening after ${until}.</span>`;
+  $('signed-note').innerHTML = signed
+    ? `${ICONS.check}<span><strong>Signed for ${escapeHTML(signed.pharmacy)}.</strong> A changed dose, name or date is refused on the patient's phone.${replaced ? ' The previous card was cancelled.' : ''} <button type="button" class="btn btn-small btn-quiet" id="cancel-card">Cancel this card</button></span>`
+    : `${ICONS.alert}<span><strong>Unsigned demo card.</strong> Anyone who edits the link can change what it says, and it can't be cancelled. Use your pharmacy access code for real patients.</span>`;
+  $('signed-note').className = `privacy-note ${signed ? 'signed' : 'unsigned'}`;
+  $('cancel-card')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== 'yes') { b.dataset.sure = 'yes'; b.textContent = 'Tap again to cancel it for the patient too'; return; }
+    if (await cancelSigned()) {
+      $('signed-note').innerHTML = `${ICONS.alert}<span><strong>Cancelled.</strong> This card no longer opens on any phone that is online. Make a new one if needed.</span>`;
+      createdCode = '';
+      syncResult();
+    } else toast('Could not cancel. Check the connection and try again.');
+  });
   const msg = `Your medicine card${rx.p ? ` from ${rx.p}` : ''}. Tap to hear how to take your medicine: ${url}`;
   $('result-actions').innerHTML = `
     <a class="btn btn-small" href="${escapeHTML(url)}" target="_blank" rel="noopener">${ICONS.open}Open patient card</a>
