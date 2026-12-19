@@ -77,6 +77,10 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   check('card created with live share actions', !(await isStale()) && (await live()) === 4);
   check('privacy note names the expiry', /Anyone who has this link.*stops opening after/s.test(await p.textContent('#privacy')));
   await shot(p, 'builder-created');
+  check('teach-back step shows after the card', await p.isVisible('#teachback'));
+  await p.click('[data-teach="pass"]');
+  await p.click('#pilot-log summary');
+  check('pilot log records the card and teach-back, no names', /1 card logged\. Median \d+ s .*1 of 1/.test(await p.textContent('[data-pilot-summary]')) && !(await p.evaluate(() => localStorage.getItem('pharmhub:pilotlog'))).includes('Amoxicillin'));
 
   // The exact stale sequence: edit a medicine, add a second, hit a validation error.
   await pick(0, 'q', 2);

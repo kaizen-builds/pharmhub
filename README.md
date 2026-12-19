@@ -56,7 +56,15 @@ These rules exist because a wrong card is worse than no card. Each one has a tes
 | Cards expire | Each card carries an end date: the last dose day or check-up plus 14 days, or 90 days for ongoing medicine, capped at a year. After it, the card shows no medicine, and a copy saved on the phone is deleted. | `test/card.test.js`, `scripts/smoke.mjs` |
 | Strict decoding | A link with any impossible field (dose, unit, times, language, dates) is refused as a whole rather than patched with guesses. | `test/card.test.js`, `scripts/smoke.mjs` |
 | Shared phones | The card warns that anyone with the link can read it. A card reopened from the phone's storage says so, and "Clear this card from this phone" removes it and its reminders. | `scripts/smoke.mjs` |
-| Honest language | Buttons and headings use the patient's language where a line exists, and the card says when the rest is in English. See [TRANSLATIONS.md](TRANSLATIONS.md). | `test/ui.test.js` |
+| One medicine, one line | The same medicine twice (any spacing, case or strength) blocks the card. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
+| No contradictions | "Finish all of it" with an ongoing course, "Finish all of it" with "Don't stop without asking", "Shake well" on a tablet or capsule, and a syrup given as tablets all block the card. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
+| No shorthand in the name | `tds`, `bd x 5/7`, `1-0-1`, `prn`, `nocte`, `2 tabs` and similar in the name field block the card, with no override. The buttons are the only place for dose, times and days. | `test/conflicts.test.js`, `scripts/smoke.mjs` |
+| Signed cards | With a pharmacy access code, the server re-checks the form, stamps the pharmacy name and signs the card (ECDSA P-256). The patient's phone checks the signature and refuses a changed dose, name or date. Without a code the card says "Unsigned" on both screens. | `test/sign.test.js`, `scripts/smoke.mjs` |
+| Cancel a card | The issuing pharmacy can cancel a signed card, and making a new card cancels the one it replaces. An online phone then shows "Your pharmacy cancelled this card". | `test/sign.test.js`, `scripts/smoke.mjs` |
+| Plain timing | Every dose sentence says "every day" before the times ("Take one capsule every day in the morning and at night"), and starts by naming the medicine and strength, with units read out in full. | `test/speech.test.js`, `scripts/smoke.mjs` |
+| Right form of address | Hausa says "you" differently to a woman (ki), a man (ka) and respectfully (ku). The pharmacist must choose one for a Hausa card. An old card with none uses the respectful form, never a guessed gender. | `test/speech.test.js`, `scripts/smoke.mjs` |
+| Patient's language, honestly labelled | Every heading, button, warning and safety note is in the patient's language, marked on the card as an unreviewed draft, with the English under each safety line. See [TRANSLATIONS.md](TRANSLATIONS.md). | `test/ui.test.js`, `scripts/smoke.mjs` |
+| Works without a CDN | The QR and zip libraries are served from the site (`public/vendor`) with recorded hashes, and cached for offline use. | `test/offline.test.js`, `scripts/smoke.mjs` |
 
 Run them:
 
@@ -132,7 +140,9 @@ Web Push should work on Android, and on iPhone once the card has been added to t
 - **Talking patient card** with word-by-word highlighting, a "Listen to everything" button and per-medicine playback
 - **Picture schedule**: morning, afternoon and night, colour-coded, with one pill drawn for every pill to take
 - **Check-up date** read aloud, with Google Calendar and `.ics` calendar file options
-- **Five languages**: English, Nigerian Pidgin, Igbo, Yorùbá and Hausa
+- **Five languages**: English, Nigerian Pidgin, Igbo, Yorùbá and Hausa, with Hausa spoken to a woman, a man or respectfully
+- **Signed cards** a pharmacy can cancel, checked on the patient's phone
+- **Teach-back and a pilot log** on the pharmacist screen
 - **Voice studio**: record each phrase in the browser, correct any line, auto-advance, space bar to record, and download everything as a zip with a manifest
 - **Works offline**, installs to the home screen (PWA), with no account and no tracking
 
@@ -145,6 +155,10 @@ pharmhub/
 │   ├── test-push.js        sends one reminder to the phone that asked for it
 │   ├── schedule.js         saves or removes a phone's reminder schedule
 │   ├── reminders.js        sends the reminders that are due
+│   ├── sign.js             signs a card for a pharmacy with an access code
+│   ├── card-key.js         public key phones use to check signatures
+│   ├── card-status.js      says whether a signed card was cancelled
+│   ├── revoke.js           cancels a signed card (issuing pharmacy only)
 │   └── _lib/               shared storage and validation code
 ├── test/                   unit tests (node --test)
 ├── public/                 the whole site, no build step
@@ -154,6 +168,7 @@ pharmhub/
 │   ├── studio.html         voice studio
 │   ├── sw.js               service worker (offline cards, notifications)
 │   ├── audio/<lang>/       recorded phrases + manifest.json per language
+│   ├── vendor/             QR and zip libraries, served from the site (hashes in README.md there)
 │   ├── css/app.css         design system and all page styles
 │   └── js/
 │       ├── phrases.js      every phrase in all five languages
@@ -162,7 +177,9 @@ pharmhub/
 │       ├── rx.js           encodes, decodes, validates and expires cards
 │       ├── rxform.js       form rules: no defaults, problems, read-back, stale check
 │       ├── formulary.js    the pharmacy's medicine list and name check
-│       ├── ui.js           page buttons and headings per language
+│       ├── ui.js           patient card text and safety notes per language (drafts)
+│       ├── cardsig.js      checks a card's signature in the browser
+│       ├── pilot.js        pilot log: time per card and teach-back, no names or doses
 │       ├── render.js       shared card markup and navigation
 │       ├── card.js         patient card page
 │       ├── pharmacist.js   pharmacist form
@@ -211,8 +228,10 @@ npx vercel dev
    | `VAPID_SUBJECT` | Your site URL, e.g. `https://pharmhub-nu.vercel.app` |
    | `CRON_SECRET` | Any long random string; Vercel's cron sends it to `/api/reminders` |
    | `BLOB_READ_WRITE_TOKEN` | Added for you when you connect a private Vercel Blob store to the project |
+   | `CARD_SIGNING_KEY` | Card signing key: run `node scripts/card-keys.mjs` and paste the JSON (mark it sensitive) |
+   | `PHARMACY_CODES` | One entry per pharmacy, `Name:sha256` separated by `;`. Run `node scripts/card-keys.mjs "Grace Pharmacy"`, give the printed access code to that pharmacy, and add the printed entry here |
 
-4. Redeploy. The cards, form and studio work without the variables; only reminders need them.
+4. Redeploy. The cards, form and studio work without the variables. Reminders need the VAPID ones. Signed cards and cancelling need `CARD_SIGNING_KEY`, `PHARMACY_CODES` and the Blob store; without them every card is made as an unsigned demo card and says so.
 
 On Vercel's free Hobby plan, cron jobs run at most once a day, so the GitHub Actions workflow calls `/api/reminders` every 5 minutes instead. Change the URL in `.github/workflows/send-reminders.yml` to your own site. `/api/reminders` is safe to call often, because each reminder goes out once per day.
 
@@ -236,32 +255,40 @@ Recordings made in the studio also play straight away on cards opened on the sam
 ## Known limits
 
 - **Simple oral regimens only.** No injections, inhalers, drops, creams, tapering or interval dosing such as every 6 or 8 hours.
-- **Translations are unreviewed drafts.** No native speaker or pharmacist has signed off any language yet. The safety notes are English only.
-- **The card is not signed.** Expiry is inside the link, so it limits honest reuse, not a determined person. A signed, server-checked card would need a key on the server and is not built.
+- **Translations are unreviewed drafts.** No native speaker or pharmacist has signed off any language yet. Safety notes are translated as drafts and always show the English too.
+- **New spoken lines have no recordings yet.** "Every day", "Your medicine is" and the Hausa lines for a woman and the respectful form use the phone's own voice until they are recorded in the Voice studio or generated. The card says when some words use the phone's voice.
+- **Medicine names are spoken by the phone's voice**, which may mispronounce them. No pronunciation or tone has been checked by a listener.
+- **Signing needs the server set up.** Without `CARD_SIGNING_KEY` and `PHARMACY_CODES`, cards are unsigned and say so. A phone that has never been online cannot check a signature, and an offline phone cannot see that a card was cancelled. The card says both.
+- **Unsigned demo cards can still be made** so the demo works without an access code. They are marked "Unsigned" for the pharmacist and the patient.
 - **The medicine list is a short demo list** of 17 common medicines. A real pharmacy needs its own list, and an override is still possible.
 - **Reminder delivery is not measured.** The page shows whether a test arrived on that phone, but there is no evidence yet across phones, networks or battery savers.
-- **No shorthand parser.** PharmHub does not read `tds`, `BD` or `1-0-1`; the pharmacist taps the choices.
+- **No shorthand parser.** PharmHub does not read `tds`, `BD` or `1-0-1`; it blocks them in the name and the pharmacist taps the choices.
+- **Reminder status lines are English.** The card's headings, buttons and safety notes are translated; the short notification status messages are not yet.
 
 ## Pilot plan and payer hypothesis
 
 Nothing below has happened yet. These are the measures we will report, with real numbers only.
 
-**Reviewers (to be named):** one native speaker each for Pidgin, Igbo, Yorùbá and Hausa, and one licensed pharmacist to review every phrase and the safety notes.
+**Reviewers (to be named):** one native speaker each for Pidgin, Igbo, Yorùbá and Hausa, and one licensed pharmacist to review every phrase and the safety notes. Status per language is in [TRANSLATIONS.md](TRANSLATIONS.md). The full protocol, including teach-back, is in [docs/pilot-protocol.md](docs/pilot-protocol.md).
+
+**Built in for the pilot:** after each card the pharmacist screen asks for a teach-back (the patient says the dose, times, food and days back), and a pilot log on that computer records time per card and the teach-back result, with no names or doses. It downloads as CSV.
 
 **Pilot: 3 to 5 community pharmacies.** What we will measure:
 
 | Measure | How | Result |
 | --- | --- | --- |
 | Cards made | Count of cards created per pharmacy per week | _not yet measured_ |
-| Time per card | Seconds from opening the form to a confirmed card | _not yet measured_ |
-| Comprehension | Patient repeats dose, times and days back correctly, with and without the card | _not yet measured_ |
+| Time per card | Seconds from first tap on the form to a confirmed card (pilot log) | _not yet measured_ |
+| Teach-back | Patient says dose, times, food and days back right the first time (pilot log) | _not yet measured_ |
 | Reminder delivery | Test reminders that arrive within a minute, by phone type | _not yet measured_ |
 
 **Who might pay (hypothesis, untested):**
 
-- **Pharmacy chains:** fewer counselling repeats and returns; priced per pharmacy per month.
-- **HMOs:** better adherence for chronic patients they already cover; priced per enrolled member.
-- **NGOs and programmes** (TB, HIV, malaria, maternal health): adherence support in local languages; priced per programme.
+We make no claim yet that PharmHub changes how people take medicine. The pilot measures above come first.
+
+- **Pharmacy chains:** a signed, cancellable card in the patient's language for every counselled patient; priced per pharmacy per month.
+- **HMOs:** the same card for chronic patients they already cover; priced per enrolled member.
+- **NGOs and programmes** (TB, HIV, malaria, maternal health): spoken instructions in local languages for their patients; priced per programme.
 - **Public health:** free for primary health centres, funded by one of the above.
 
 ## What's next

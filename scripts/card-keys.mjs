@@ -2,10 +2,17 @@
 // and a new pharmacy access code with its PHARMACY_CODES entry.
 //   node scripts/card-keys.mjs                 # signing key
 //   node scripts/card-keys.mjs "Grace Pharmacy" # access code for one pharmacy
+//   node scripts/card-keys.mjs --throwaway      # one-run test key and code, as KEY=value lines (CI only)
 import { generateKeyPairSync, randomBytes, createHash } from 'node:crypto';
 
 const name = process.argv[2];
-if (name) {
+if (name === '--throwaway') {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const code = randomBytes(18).toString('base64url');
+  console.log(`CARD_SIGNING_KEY=${JSON.stringify(privateKey.export({ format: 'jwk' }))}`);
+  console.log(`PHARMACY_CODES=Smoke Test Pharmacy:${createHash('sha256').update(code).digest('hex')}`);
+  console.log(`TEST_ACCESS=${code}`);
+} else if (name) {
   const code = randomBytes(18).toString('base64url');
   const hash = createHash('sha256').update(code).digest('hex');
   console.log(`Give this access code to ${name} (shown once):\n  ${code}\n`);

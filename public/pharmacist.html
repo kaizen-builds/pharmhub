@@ -66,6 +66,26 @@
             </div>
           </div>
         </section>
+
+        <section class="sheet" id="teachback" hidden aria-labelledby="tb-h" style="margin-top:18px">
+          <h2 id="tb-h">Teach-back before the patient leaves</h2>
+          <p>Play the card, then ask the patient to tell you in their own words: how much, at what times, with or without food, and for how many days.</p>
+          <div class="actions">
+            <button class="btn btn-small btn-blue" type="button" data-teach="pass">Said it back right</button>
+            <button class="btn btn-small btn-quiet" type="button" data-teach="retry">Needed another explanation</button>
+          </div>
+          <p class="status" id="teachback-status" role="status"></p>
+        </section>
+
+        <details class="sheet" id="pilot-log" style="margin-top:18px">
+          <summary><strong>Pilot log on this computer</strong></summary>
+          <p data-pilot-summary></p>
+          <p class="field-note">Kept only in this browser. It records when each card was made, seconds from first tap to card, number of medicines, language, signed or not, and the teach-back result. No names, no medicines, no doses.</p>
+          <div class="actions">
+            <button class="btn btn-small btn-quiet" type="button" id="pilot-csv">Download CSV</button>
+            <button class="btn btn-small btn-quiet" type="button" id="pilot-clear">Clear log</button>
+          </div>
+        </details>
       </form>
 
       <aside class="preview" aria-label="Preview of the patient card">

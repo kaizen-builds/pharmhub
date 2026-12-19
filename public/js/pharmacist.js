@@ -6,6 +6,7 @@ import { ICONS } from './icons.js';
 import { medCardHTML, brandHTML, mountNav, qtyLabel, courseLabel, highlight, toast, registerSW } from './render.js';
 import { newMed, initialState, formProblems, buildRx, cardCode, isStale, readBack } from './rxform.js';
 import { checkMedicine, FORMULARY_OPTIONS, shorthandIn } from './formulary.js';
+import { addEntry, setTeachBack, summary, toCSV } from './pilot.js';
 
 registerSW();
 mountNav({ href: '/p#sample', label: 'Sample card' });
@@ -18,6 +19,19 @@ const store = {
 // Nothing clinical starts filled in: the pharmacist chooses every value (see rxform.js).
 const state = initialState(store.get('pharmhub:pharmacy') || '');
 const $ = (id) => document.getElementById(id);
+
+// ---- Pilot log (this computer only): time per card and teach-back, no names or doses ----
+const readLog = () => { try { return JSON.parse(store.get('pharmhub:pilotlog') || '[]'); } catch { return []; } };
+const writeLog = (log) => { store.set('pharmhub:pilotlog', JSON.stringify(log)); renderPilot(); };
+let formStartedAt = null; // first touch of the form since the last card
+function renderPilot() {
+  const el = $('pilot-log');
+  if (!el) return;
+  const s = summary(readLog());
+  el.querySelector('[data-pilot-summary]').textContent = s.cards
+    ? `${s.cards} card${s.cards === 1 ? '' : 's'} logged. Median ${s.medianSeconds} s from first tap to card. Teach-back said right first time: ${s.teachBackPass} of ${s.teachBackDone}.`
+    : 'No cards logged on this computer yet.';
+}
 let createdCode = null; // the exact card behind the QR code on screen
 let createdDay = null;
 let signed = null; // { id, pharmacy } of the signed card on screen, so it can be cancelled
@@ -238,7 +252,9 @@ form.addEventListener('click', (e) => {
   changed();
 });
 
+form.addEventListener('pointerdown', () => { formStartedAt ??= Date.now(); }, true);
 form.addEventListener('input', (e) => {
+  formStartedAt ??= Date.now();
   const t = e.target;
   if (t === pharmacyInput) { state.p = t.value; store.set('pharmhub:pharmacy', t.value.trim()); }
   else if (t === patientInput) state.n = t.value;
@@ -359,6 +375,10 @@ async function createCard() {
   signed = sig ? { id: sig.id, pharmacy: sig.pharmacy } : null;
   createdCode = local;
   createdDay = today;
+  writeLog(addEntry(readLog(), { at: new Date().toISOString(), seconds: (Date.now() - (formStartedAt || Date.now())) / 1000, meds: rx.m.length, lang: rx.l, signed: Boolean(sig) }));
+  formStartedAt = null;
+  $('teachback').hidden = false;
+  $('teachback-status').textContent = '';
   const url = `${location.origin}/p#${hash}`;
   const svg = qrSVG(url);
   $('qr').innerHTML = svg || '<p class="status err">The QR code needs an internet connection to draw. The link below still works.</p>';
@@ -414,3 +434,23 @@ async function createCard() {
 renderVisitToggles();
 renderMeds();
 renderPreview();
+
+// Teach-back: the patient says the dose, times and days back before leaving.
+document.querySelectorAll('[data-teach]').forEach((b) => b.addEventListener('click', () => {
+  writeLog(setTeachBack(readLog(), b.dataset.teach));
+  $('teachback-status').textContent = b.dataset.teach === 'pass'
+    ? 'Recorded: said it back right.'
+    : 'Recorded: needed another explanation. Go through the card again, then ask once more.';
+}));
+$('pilot-csv')?.addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([toCSV(readLog())], { type: 'text/csv' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'pharmhub-pilot-log.csv' });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+$('pilot-clear')?.addEventListener('click', (e) => {
+  const b = e.currentTarget;
+  if (b.dataset.sure !== 'yes') { b.dataset.sure = 'yes'; b.textContent = 'Tap again to delete the log'; return; }
+  writeLog([]); b.dataset.sure = ''; b.textContent = 'Clear log';
+});
+renderPilot();

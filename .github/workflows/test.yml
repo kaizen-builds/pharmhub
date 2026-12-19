@@ -18,3 +18,19 @@ jobs:
         run: npm test
       - name: No em dashes in copy
         run: "! grep -rn $'\u2014' public README.md TRANSLATIONS.md"
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Throwaway signing key and access code for this run only
+        run: node scripts/card-keys.mjs --throwaway >> "$GITHUB_ENV"
+      - name: Browser checks against the local server
+        run: |
+          PORT=4180 node scripts/serve.mjs &
+          sleep 2
+          BASE=http://localhost:4180 node scripts/smoke.mjs
