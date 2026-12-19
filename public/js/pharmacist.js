@@ -92,7 +92,7 @@ function checkHTML(med, i) {
 
 // Duplicates and contradictory choices, shown on the medicine itself as soon as they happen.
 function conflictHTML(i) {
-  const ps = formProblems(state).filter((p) => p.med === i && (p.field === 'duplicate' || p.field === 'conflict'));
+  const ps = formProblems(state).filter((p) => p.med === i && ['duplicate', 'ingredient', 'maxdose', 'conflict'].includes(p.field));
   if (!ps.length) return '';
   return `<div class="field-note warn" role="alert">${ps.map((p) => `<p>${ICONS.alert}${escapeHTML(p.msg.replace(/^Medicine \d+: /, ''))}</p>`).join('')}</div>`;
 }
@@ -359,11 +359,19 @@ async function createCard() {
   let hash = local;
   let replaced = false;
   let sig = null;
+  const demo = $('demo-unsigned').checked;
+  // Signed is the default. An unsigned card is only made when the pharmacist asks for a demo.
+  if (!access && !demo) {
+    $('form-error').innerHTML = '<strong>Enter your pharmacy access code to sign this card.</strong> A signed card can\'t be changed without the patient\'s phone noticing, and you can cancel it. For a test only, tick "Unsigned demo card".';
+    $('form-error').scrollIntoView({ block: 'center' });
+    accessInput.focus();
+    return;
+  }
   if (access) {
     try {
       sig = await api('/api/sign', { code: local, access });
     } catch (err) {
-      $('form-error').innerHTML = `<strong>The card was not signed:</strong> ${escapeHTML(err.message)} Check the access code, or clear it to make an unsigned demo card.`;
+      $('form-error').innerHTML = `<strong>The card was not signed:</strong> ${escapeHTML(err.message)} Check the access code and try again. Nothing was made.`;
       $('form-error').scrollIntoView({ block: 'center' });
       return;
     }
@@ -387,7 +395,7 @@ async function createCard() {
   $('privacy').innerHTML = `${ICONS.alert}<span>Anyone who has this link can read the card. Send it only to the patient or their carer. It stops opening after ${until}.</span>`;
   $('signed-note').innerHTML = signed
     ? `${ICONS.check}<span><strong>Signed for ${escapeHTML(signed.pharmacy)}.</strong> A changed dose, name or date is refused on the patient's phone.${replaced ? ' The previous card was cancelled.' : ''} <button type="button" class="btn btn-small btn-quiet" id="cancel-card">Cancel this card</button></span>`
-    : `${ICONS.alert}<span><strong>Unsigned demo card.</strong> Anyone who edits the link can change what it says, and it can't be cancelled. Use your pharmacy access code for real patients.</span>`;
+    : `${ICONS.alert}<span><strong>Unsigned demo card. Not for patients.</strong> Anyone who edits the link can change what it says, and it can't be cancelled. The patient's phone shows it as not signed.</span>`;
   $('signed-note').className = `privacy-note ${signed ? 'signed' : 'unsigned'}`;
   $('cancel-card')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;

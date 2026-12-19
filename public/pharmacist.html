@@ -31,8 +31,9 @@
             <label class="field"><span>Pharmacy or clinic name</span><input type="text" id="pharmacy" maxlength="60" autocomplete="organization" placeholder="e.g. Grace Pharmacy, Yaba"></label>
             <label class="field"><span>Patient's first name (optional)</span><input type="text" id="patient" maxlength="40" autocomplete="off" placeholder="e.g. Mama Chioma"></label>
           </div>
-          <label class="field"><span>Pharmacy access code (signs the card)</span><input type="password" id="access" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Leave empty for an unsigned demo card"></label>
-          <p class="field-note" id="access-note">With your pharmacy's code, the PharmHub server signs the card, so a changed dose or date is refused on the patient's phone, and you can cancel the card later. Kept for this browser tab only.</p>
+          <label class="field"><span>Pharmacy access code (signs the card)</span><input type="password" id="access" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Required to sign the card"></label>
+          <p class="field-note" id="access-note">Every card is signed with your pharmacy's code, so a changed dose or date is refused on the patient's phone, and you can cancel the card later. Kept for this browser tab only.</p>
+          <label class="confirm demo-unsigned"><input type="checkbox" id="demo-unsigned"> Unsigned demo card, for testing only. Not for patients.</label>
           <fieldset class="field"><legend>Language the patient understands best</legend><div class="toggles" id="lang-toggles"></div></fieldset>
           <fieldset class="field" id="address-field" hidden><legend>The Hausa instructions speak to</legend><div class="toggles" id="address-toggles"></div><p class="field-note">Hausa says "you" differently to a woman (ki), a man (ka), or respectfully (ku). Choose respectfully for an elder or if you are not sure.</p></fieldset>
           <fieldset class="field"><legend>Next check-up</legend><div class="toggles" id="checkup-toggles"></div></fieldset>
