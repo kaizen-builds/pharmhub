@@ -1,3 +1,4 @@
+import { cardLanguage, reminderStatus } from './cardstate.js';
 import { LANGS } from './phrases.js';
 import { decodeRx, SAMPLE, checkupDate, formatDate, parseISO, todayISO, isExpired, splitCardHash } from './rx.js';
 import { verifyCard } from './cardsig.js';
@@ -197,6 +198,11 @@ const usedSlots = (rx) => ['m', 'a', 'n'].filter((k) => rx.m.some((med) => med.t
 function reminderState() {
   try { return JSON.parse(store.get('pharmhub:reminders') || '{}'); } catch { return {}; }
 }
+/** This card's identity on this phone: the code part of the link, without the signature. */
+const cardId = () => splitCardHash(decodeURIComponent(location.hash.slice(1))).code || '';
+function savedLang() {
+  try { return JSON.parse(store.get('pharmhub:lang') || 'null'); } catch { return null; }
+}
 const remindersOnHere = () => { const st = reminderState(); return Boolean(st.on && st.card === location.hash); };
 function reminderTimes() {
   const saved = reminderState().times || {};
@@ -389,7 +395,8 @@ function wire() {
     const b = e.target.closest('button[data-lang]');
     if (!b) return;
     lang = b.dataset.lang;
-    store.set('pharmhub:lang', lang);
+    // Remembered for this card only: another card opens in its own prescribed language.
+    store.set('pharmhub:lang', JSON.stringify({ card: cardId(), lang }));
     render();
   });
 
@@ -470,18 +477,22 @@ async function getSubscription(create) {
   return sub;
 }
 
-// What the browser says about notifications, shown in plain words.
-function permissionText() {
-  if (!pushSupported()) return 'Notifications: not supported in this browser.';
-  return {
-    granted: 'Notifications: allowed on this phone.',
-    denied: 'Notifications: blocked. Reminders cannot appear until you allow them in browser settings.',
-    default: 'Notifications: not asked yet. Your phone will ask when you turn reminders on.',
-  }[Notification.permission] || '';
+/** The one reminder status, from facts: browser support, permission, what is scheduled here, a test seen. */
+function currentReminderStatus() {
+  const st = reminderState();
+  const times = state.rx ? usedSlots(state.rx).map((k) => prettyTime(reminderTimes()[k])).join(', ') : '';
+  return reminderStatus({
+    supported: pushSupported(),
+    permission: pushSupported() ? Notification.permission : 'default',
+    on: Boolean(st.on),
+    sameCard: st.card === location.hash,
+    testedAt: st.card === location.hash ? st.testedAt || null : null,
+    times,
+  });
 }
 
-function scheduleText() {
-  if (!remindersOnHere()) return 'No reminders are scheduled on this phone.';
+function nextReminderText() {
+  if (!remindersOnHere()) return '';
   const t = reminderTimes();
   const slots = usedSlots(state.rx);
   const now = new Date();
@@ -493,8 +504,7 @@ function scheduleText() {
       if (d > now && d <= lastDay(state.rx, k).setHours(23, 59) && (!next || d < next)) next = d;
     }
   }
-  const list = slots.map((k) => `${SLOT_INFO[k].label} ${prettyTime(t[k])}`).join(', ');
-  return `Scheduled: ${list}.${next ? ` Next reminder: ${next.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${prettyTime(`${next.getHours()}:${next.getMinutes()}`)}.` : ''} Reminders depend on your phone being online and are not yet tested on every phone.`;
+  return next ? `Next reminder: ${next.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${prettyTime(`${next.getHours()}:${next.getMinutes()}`)}.` : 'No more reminders: the course has ended.';
 }
 
 let testTimer = null;
@@ -505,31 +515,25 @@ if ('serviceWorker' in navigator) {
     clearTimeout(testTimer);
     testSentAt = 0;
     const at = new Date(e.data.at);
-    pushStatus(`Test reminder arrived at ${prettyTime(`${at.getHours()}:${at.getMinutes()}`)}. Reminders work on this phone.`, 'ok');
+    const st = reminderState();
+    if (st.on && st.card === location.hash) store.set('pharmhub:reminders', JSON.stringify({ ...st, testedAt: at.toISOString() }));
+    pushStatus(`Test reminder arrived at ${prettyTime(`${at.getHours()}:${at.getMinutes()}`)}.`, 'ok');
+    refreshPushUI();
   });
 }
 
 async function refreshPushUI() {
   const on = app.querySelector('#rem-on');
   if (!on) return;
+  const r = currentReminderStatus();
   const perm = app.querySelector('#perm-state');
   const sched = app.querySelector('#sched-state');
-  if (perm) perm.textContent = permissionText();
-  if (sched) sched.textContent = scheduleText();
-  if (!pushSupported()) {
+  if (perm) { perm.textContent = r.text; perm.className = `rem-status ${r.kind}`; }
+  // The next reminder time only when something is really scheduled here and can appear.
+  if (sched) sched.textContent = r.kind === 'on' || r.kind === 'unconfirmed' ? nextReminderText() : '';
+  if (r.kind === 'unsupported') {
     on.disabled = true;
     app.querySelector('#test-push').disabled = true;
-    pushStatus("This browser can't show reminders. On iPhone, add PharmHub to your Home Screen first, then open it from there.", 'err');
-    return;
-  }
-  if (Notification.permission === 'denied') {
-    if (perm) perm.classList.add('err');
-    return;
-  }
-  const st = reminderState();
-  if (st.on && st.card === location.hash) {
-    const times = usedSlots(state.rx).map((k) => prettyTime(reminderTimes()[k])).join(', ');
-    pushStatus(`Reminders are on: ${times}.`, 'ok');
   }
 }
 
@@ -557,13 +561,11 @@ async function turnOnReminders() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Reminders could not be turned on.');
-    store.set('pharmhub:reminders', JSON.stringify({ on: true, times, card: location.hash }));
-    const last = Object.values(slots).map((x) => x.until).sort().pop();
-    toast('Reminders are on');
+    const prev = reminderState();
+    store.set('pharmhub:reminders', JSON.stringify({ on: true, times, card: location.hash, testedAt: prev.card === location.hash ? prev.testedAt || null : null }));
+    toast('Reminders scheduled');
     await render();
-    const list = Object.values(slots).map((x) => prettyTime(x.time)).join(', ');
-    const ongoing = rx.m.some((m) => m.x === 0);
-    pushStatus(`Reminders are on: ${list}${ongoing ? '.' : `, until ${formatDate(parseISO(last), { day: 'numeric', month: 'long' })}.`}`, 'ok');
+    pushStatus('');
   } catch (err) {
     if (btn) btn.disabled = false;
     pushStatus(err.message || 'Reminders could not be turned on.', 'err');
@@ -579,7 +581,7 @@ async function turnOffReminders() {
     store.set('pharmhub:reminders', JSON.stringify({ on: false, times: reminderTimes() }));
     toast('Reminders are off');
     await render();
-    pushStatus('Reminders are off on this phone.');
+    pushStatus('');
   } catch (err) {
     pushStatus(err.message || 'Reminders could not be turned off.', 'err');
   }
@@ -637,11 +639,11 @@ async function clearCard() {
 async function openCard() {
   state = loadCard();
   if (state.rx && !state.sample && splitCardHash(location.hash).sig) {
-    const l = store.get('pharmhub:lang') || state.rx.l;
+    const l = cardLanguage(state.rx, cardId(), savedLang());
     app.innerHTML = `<div class="empty"><h1>${escapeHTML(ui(l, 'checking'))}</h1></div>`;
   }
   state = await checkCard(state);
-  lang = store.get('pharmhub:lang') || (state.rx ? state.rx.l : 'en');
+  lang = state.rx ? cardLanguage(state.rx, cardId(), savedLang()) : 'en';
   render();
 }
 addEventListener('hashchange', openCard);
