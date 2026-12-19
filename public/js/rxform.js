@@ -9,7 +9,7 @@
 
 import { LANGS, TIMES, FOOD, WARNINGS, UNITS, ADDRESS } from './phrases.js';
 import { encodeRx, cardExpiry } from './rx.js';
-import { checkMedicine, medicineKey, formularyEntry, shorthandIn } from './formulary.js';
+import { checkMedicine, medicineKey, formularyEntry, shorthandIn, ingredientsOf, dailyMg, maxDailyMg } from './formulary.js';
 import { qtyLabel, courseLabel } from './render.js';
 
 export function newMed() {
@@ -37,6 +37,15 @@ export function formProblems(state) {
       if (check.status !== 'known' && m.checked !== m.d.trim()) out.push({ med: i, field: 'override', msg: `${n}: ${check.message} Fix it, or confirm it is right.` });
       const first = state.m.findIndex((o) => o.d.trim() && medicineKey(o.d) === medicineKey(m.d));
       if (first < i) out.push({ med: i, field: 'duplicate', msg: `${n}: ${splitName(m.d)} is already medicine ${first + 1}. One medicine, one line: remove this one or change the first.` });
+      else {
+        // Same active ingredient under another name (Panadol and paracetamol). Never overridable.
+        const mine = ingredientsOf(m.d);
+        const j = state.m.findIndex((o, k) => k < i && o.d.trim() && ingredientsOf(o.d).some((x) => mine.includes(x)));
+        if (j >= 0) {
+          const shared = ingredientsOf(state.m[j].d).find((x) => mine.includes(x));
+          out.push({ med: i, field: 'ingredient', msg: `${n}: ${splitName(m.d)} contains ${shared}, like medicine ${j + 1} (${splitName(state.m[j].d)}). Taken together they add up. Keep one line for ${shared}.` });
+        }
+      }
     }
     for (const msg of conflicts(m)) out.push({ med: i, field: 'conflict', msg: `${n}: ${msg}` });
     if (m.q == null) out.push({ med: i, field: 'qty', msg: `${n}: choose how many each time.` });
@@ -45,8 +54,27 @@ export function formProblems(state) {
     if (m.f == null) out.push({ med: i, field: 'food', msg: `${n}: choose before food, after food or any time.` });
     if (m.x == null) out.push({ med: i, field: 'days', msg: `${n}: choose how long.` });
   });
+  // Daily ceiling per ingredient, added up over every line. Never overridable.
+  const totals = new Map();
+  state.m.forEach((m, i) => {
+    const mg = m.d.trim() && !shorthandIn(m.d) ? dailyMg(m) : null;
+    if (mg == null) return;
+    const ing = ingredientsOf(m.d)[0];
+    const t = totals.get(ing) || { mg: 0, lines: [] };
+    t.mg += mg; t.lines.push(i);
+    totals.set(ing, t);
+  });
+  for (const [ing, t] of totals) {
+    const max = maxDailyMg(ing);
+    if (!max || t.mg <= max) continue;
+    const i = t.lines[t.lines.length - 1];
+    const where = t.lines.length > 1 ? ` (medicines ${t.lines.map((x) => x + 1).join(' and ')} together)` : '';
+    out.push({ med: i, field: 'maxdose', msg: `Medicine ${i + 1}: this is ${fmt(t.mg)} mg of ${ing} a day${where}. The adult maximum is ${fmt(max)} mg a day. Lower the number each time or how often.` });
+  }
   return out;
 }
+
+const fmt = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 const splitName = (d) => d.trim().replace(/\s*\d.*$/, '') || d.trim();
 

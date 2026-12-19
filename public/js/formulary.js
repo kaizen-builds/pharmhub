@@ -1,26 +1,39 @@
 // A small demo formulary: the medicines and strengths this pharmacy is known to stock.
+// ing: active ingredients, for same-ingredient duplicate checks. max: the usual adult maximum in mg
+// a day (BNF), for a hard ceiling on the card. Only set where one limit is well established; a
+// clinician must review these before real use.
 // It is a typo guard, not a drug database. A name or strength that is not on this list
 // can still go on a card, but only after the pharmacist confirms it on purpose.
 
 export const FORMULARY = [
-  { name: 'Amlodipine', strengths: ['5 mg', '10 mg'] },
-  { name: 'Lisinopril', strengths: ['5 mg', '10 mg', '20 mg'] },
-  { name: 'Losartan', strengths: ['50 mg', '100 mg'] },
-  { name: 'Hydrochlorothiazide', strengths: ['25 mg'] },
-  { name: 'Metformin', strengths: ['500 mg', '850 mg', '1000 mg'] },
-  { name: 'Glibenclamide', strengths: ['5 mg'] },
-  { name: 'Amoxicillin', strengths: ['250 mg', '500 mg'] },
-  { name: 'Amoxicillin-clavulanate', strengths: ['625 mg'] },
-  { name: 'Ciprofloxacin', strengths: ['250 mg', '500 mg'] },
-  { name: 'Metronidazole', strengths: ['200 mg', '400 mg'] },
-  { name: 'Paracetamol', strengths: ['500 mg'] },
-  { name: 'Ibuprofen', strengths: ['200 mg', '400 mg'] },
-  { name: 'Folic acid', strengths: ['5 mg'] },
-  { name: 'Ferrous sulphate', strengths: ['200 mg'] },
-  { name: 'Vitamin C', strengths: ['100 mg'] },
-  { name: 'Omeprazole', strengths: ['20 mg', '40 mg'] },
-  { name: 'Cough syrup', strengths: [], liquid: true },
+  { name: 'Amlodipine', strengths: ['5 mg', '10 mg'], ing: ['amlodipine'], max: 10 },
+  { name: 'Lisinopril', strengths: ['5 mg', '10 mg', '20 mg'], ing: ['lisinopril'], max: 80 },
+  { name: 'Losartan', strengths: ['50 mg', '100 mg'], ing: ['losartan'], max: 150 },
+  { name: 'Hydrochlorothiazide', strengths: ['25 mg'], ing: ['hydrochlorothiazide'], max: 50 },
+  { name: 'Metformin', strengths: ['500 mg', '850 mg', '1000 mg'], ing: ['metformin'], max: 3000 },
+  { name: 'Glibenclamide', strengths: ['5 mg'], ing: ['glibenclamide'], max: 15 },
+  { name: 'Amoxicillin', strengths: ['250 mg', '500 mg'], ing: ['amoxicillin'] },
+  { name: 'Amoxicillin-clavulanate', strengths: ['625 mg'], ing: ['amoxicillin', 'clavulanate'] },
+  { name: 'Ciprofloxacin', strengths: ['250 mg', '500 mg'], ing: ['ciprofloxacin'], max: 1500 },
+  { name: 'Metronidazole', strengths: ['200 mg', '400 mg'], ing: ['metronidazole'] },
+  { name: 'Paracetamol', strengths: ['500 mg'], ing: ['paracetamol'], max: 4000 },
+  { name: 'Ibuprofen', strengths: ['200 mg', '400 mg'], ing: ['ibuprofen'], max: 2400 },
+  { name: 'Folic acid', strengths: ['5 mg'], ing: ['folic acid'] },
+  { name: 'Ferrous sulphate', strengths: ['200 mg'], ing: ['ferrous sulphate'] },
+  { name: 'Vitamin C', strengths: ['100 mg'], ing: ['vitamin c'] },
+  { name: 'Omeprazole', strengths: ['20 mg', '40 mg'], ing: ['omeprazole'] },
+  { name: 'Cough syrup', strengths: [], liquid: true, ing: [] },
 ];
+
+// Common brand names and the list entry they contain. A brand is still off the list (it needs the
+// pharmacist's confirmation), but its ingredient counts for duplicates and the daily maximum.
+export const BRANDS = {
+  panadol: 'Paracetamol', tylenol: 'Paracetamol', calpol: 'Paracetamol',
+  brufen: 'Ibuprofen', nurofen: 'Ibuprofen', advil: 'Ibuprofen',
+  augmentin: 'Amoxicillin-clavulanate', amoxil: 'Amoxicillin', flagyl: 'Metronidazole',
+  ciprobay: 'Ciprofloxacin', glucophage: 'Metformin', norvasc: 'Amlodipine', cozaar: 'Losartan',
+  daonil: 'Glibenclamide', losec: 'Omeprazole',
+};
 
 /** Every "Name strength" pair, for the autocomplete list. */
 export const FORMULARY_OPTIONS = FORMULARY.flatMap((f) => (f.strengths.length ? f.strengths.map((s) => `${f.name} ${s}`) : [f.name]));
@@ -105,4 +118,42 @@ export function shorthandIn(input) {
     if (m) return show(m);
   }
   return null;
+}
+
+const ALL_INGREDIENTS = [...new Set(FORMULARY.flatMap((f) => f.ing))].sort((a, b) => b.length - a.length);
+
+/** The list entry a typed medicine stands for: by name, by brand, or null. */
+function entryFor(input) {
+  const { name } = splitMedicine(input);
+  const direct = FORMULARY.find((f) => norm(f.name) === norm(name));
+  if (direct) return direct;
+  const words = norm(name).split(/[\s-]+/);
+  const brand = words.map((w) => BRANDS[w]).find(Boolean);
+  return brand ? FORMULARY.find((f) => f.name === brand) : null;
+}
+
+/** Active ingredients of a typed medicine: from the list, a brand, or an ingredient named in it. */
+export function ingredientsOf(input) {
+  const entry = entryFor(input);
+  const { name } = splitMedicine(input);
+  const n = norm(name);
+  // A typed name that names an ingredient ("Emzor Paracetamol") is that ingredient.
+  const named = ALL_INGREDIENTS.find((i) => new RegExp(`(^|[\\s-])${i}($|[\\s-])`).test(n));
+  if (entry && entry.ing.length) return [...entry.ing];
+  return named ? [named] : [];
+}
+
+/** mg of the single active ingredient taken per day on this line, or null if it can't be counted. */
+export function dailyMg(med) {
+  const { strength } = splitMedicine(med.d);
+  const m = /^(\d+(?:\.\d+)?) (mg|g|mcg)$/.exec(strength);
+  if (!m || med.q == null || !med.t || ingredientsOf(med.d).length !== 1) return null;
+  const mg = Number(m[1]) * { mg: 1, g: 1000, mcg: 0.001 }[m[2]];
+  return mg * med.q * med.t.length;
+}
+
+/** The adult daily maximum for an ingredient in mg, if the list sets one. */
+export function maxDailyMg(ingredient) {
+  const e = FORMULARY.find((f) => f.ing.length === 1 && f.ing[0] === ingredient && f.max);
+  return e ? e.max : null;
 }
