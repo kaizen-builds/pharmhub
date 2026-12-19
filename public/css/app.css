@@ -522,6 +522,10 @@ fieldset.field { border: 0; padding: 0; margin: 0 0 16px; }
 .rem-time.m { background: var(--morning-soft); } .rem-time.m svg { color: var(--morning); }
 .rem-time.a { background: var(--afternoon-soft); } .rem-time.a svg { color: var(--afternoon); }
 .rem-time.n { background: var(--night-soft); } .rem-time.n svg { color: var(--night); }
+@media (max-width: 440px) {
+  .rem-times { grid-template-columns: 1fr; }
+  .rem-time { grid-template-columns: 1fr minmax(150px, 55%); align-items: center; }
+}
 .slot-banner { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; margin-top: 18px; padding: 18px; border-radius: var(--r-lg); box-shadow: 0 0 0 3px var(--blue), var(--shadow); background: var(--card); }
 .slot-banner h2 { font-size: 1.3rem; letter-spacing: -.02em; }
 .slot-banner p { color: var(--ink-2); margin-top: 2px; font-weight: 600; }
