@@ -44,7 +44,9 @@
   "warn_shake": "warn_shake.mp3",
   "checkup_in": "checkup_in.mp3",
   "checkup_bring": "checkup_bring.mp3",
-  "done": "done.mp3"
+  "done": "done.mp3",
+  "every_day": "every_day.mp3",
+  "med_name": "med_name.mp3"
  },
  "captions": {}
 }

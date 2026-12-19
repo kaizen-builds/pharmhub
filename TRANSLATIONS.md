@@ -31,13 +31,9 @@ Each language needs two people working together: a native speaker who reads and 
 | Nigerian Pidgin | Draft | Generated (Spitch, voice Ufoma) | Not yet | Not yet |
 | Igbo | Draft | Generated (Spitch, voice Obinna) | Not yet | Not yet |
 | Yorùbá | Draft | Generated (Spitch, voice Femi) | Not yet | Not yet |
-| Hausa | Draft, three forms of address | Generated (Spitch, voice Amina) for the "ka" form only | Not yet | Not yet |
+| Hausa | Draft, three forms of address | Generated (Spitch, voice Amina) for all three forms | Not yet | Not yet |
 
-**Lines with no recording yet** (the phone's own voice reads them until they are recorded or generated):
-
-- `every_day` ("every day", said before the times) in all five languages
-- `med_name` ("Your medicine is", before the medicine name) in all five languages
-- Hausa lines for a woman (`@f`, "ki") and respectful lines (`@r`, "ku"): 12 each
+**Every line now has a generated clip**, 258 in all: 47 per language, plus 23 extra Hausa lines for a woman (`@f`, "ki") and the respectful form (`@r`, "ku"). The newest ones (`every_day`, `med_name` and the Hausa variants) were made with `scripts/gen-voices.mjs` and checked by sending each clip back through Spitch speech-to-text: see [docs/voice-check.md](docs/voice-check.md). That check is a machine round trip. It does not replace a native speaker listening for tone and pronunciation.
 
 Medicine names themselves are always read by the phone's voice, with "mg" read as "milligrams". Pronunciation and tone have not been checked by a listener.
 

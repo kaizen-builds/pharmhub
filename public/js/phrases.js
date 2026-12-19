@@ -25,7 +25,7 @@ export const PHRASES = {
   med_fourth: { meaning: 'Before the 4th medicine', en: 'Fourth medicine.', pcm: 'Fourth medicine.', ig: 'Ọgwụ nke anọ.', yo: 'Òògùn kẹrin.', ha: 'Magani na huɗu.' },
 
   med_name: { meaning: 'Your medicine is (then its name)', en: 'Your medicine is', pcm: 'Your medicine na', ig: 'Ọgwụ gị bụ', yo: 'Òògùn rẹ ni', ha: 'Maganinka shi ne', ha_f: 'Maganinki shi ne', ha_r: 'Maganinku shi ne' },
-  take: { meaning: 'Take', en: 'Take', pcm: 'Take', ig: 'Ṅụọ', yo: 'Lo', ha: 'Sha', ha_f: 'Sha', ha_r: 'Ku sha' },
+  take: { meaning: 'Take', en: 'Take', pcm: 'Take', ig: 'Ṅụọ', yo: 'Lo', ha: 'Sha', ha_r: 'Ku sha' },
 
   num_half: { meaning: 'Half (a tablet)', en: 'half a', pcm: 'half', ig: 'ọkara', yo: 'ìdajì', ha: 'rabin' },
   num_1: { meaning: '1', en: 'one', pcm: 'one', ig: 'otu', yo: 'kan', ha: 'ɗaya' },

@@ -106,7 +106,7 @@ The whole card is encoded into the part of the link after `#` (compact JSON, bas
 
 ### Nigerian voices, built from about 45 phrases
 
-A phone's built-in voice reads Igbo, Yorùbá and Hausa as if they were English, which is useless for medicine. Instead, each instruction is assembled from about 45 short phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. The shipped voices are 225 clips (45 per language) generated once with [Spitch](https://spitch.app), a Nigerian speech API: Lina for English, Ufoma for Pidgin, Obinna for Igbo, Femi for Yorùbá and Amina for Hausa. Each phrase is generated on its own, trimmed and loudness-matched, so the clips can be stitched into any instruction. A native speaker can re-record any phrase in the Voice studio, and their recording replaces the generated one.
+A phone's built-in voice reads Igbo, Yorùbá and Hausa as if they were English, which is useless for medicine. Instead, each instruction is assembled from about 47 short phrases: *take*, *one* to *thirty*, *tablet*, *capsule*, *spoon*, *in the morning*, *after food*, *for five days*, *finish all of it*, and so on. The shipped voices are 258 clips (47 per language, plus 23 Hausa lines for a woman and the respectful form) generated once with [Spitch](https://spitch.app), a Nigerian speech API: Lina for English, Ufoma for Pidgin, Obinna for Igbo, Femi for Yorùbá and Amina for Hausa. Each phrase is generated on its own, trimmed and loudness-matched, so the clips can be stitched into any instruction. A native speaker can re-record any phrase in the Voice studio, and their recording replaces the generated one.
 
 Each language keeps its own word order. English and Pidgin put the number first ("two tablets"). Igbo puts it after the noun ("mkpụrụ ọgwụ abụọ") except for one and half. Yorùbá and Hausa put it after the noun ("ƙwaya biyu") except for half.
 
@@ -237,6 +237,8 @@ On Vercel's free Hobby plan, cron jobs run at most once a day, so the GitHub Act
 
 ## Adding real voices
 
+To fill in any line that has no clip yet, with the same Spitch voices: `SPITCH_API_KEY=... node scripts/gen-voices.mjs [lang ...]` (needs ffmpeg). Keep the key out of the repo.
+
 1. Open `/studio` and pick a language.
 2. Record each phrase. If a line isn't how you'd say it, correct the words first, and your version is used on every card.
 3. Tap **Download** to get a zip of the recordings with a `manifest.json`.
@@ -256,7 +258,7 @@ Recordings made in the studio also play straight away on cards opened on the sam
 
 - **Simple oral regimens only.** No injections, inhalers, drops, creams, tapering or interval dosing such as every 6 or 8 hours.
 - **Translations are unreviewed drafts.** No native speaker or pharmacist has signed off any language yet. Safety notes are translated as drafts and always show the English too.
-- **New spoken lines have no recordings yet.** "Every day", "Your medicine is" and the Hausa lines for a woman and the respectful form use the phone's own voice until they are recorded in the Voice studio or generated. The card says when some words use the phone's voice.
+- **Generated voices, not reviewed by ear.** Every line has a Spitch clip, and the newest ones passed a speech-to-text round trip ([docs/voice-check.md](docs/voice-check.md)), but no native speaker has listened for tone yet.
 - **Medicine names are spoken by the phone's voice**, which may mispronounce them. No pronunciation or tone has been checked by a listener.
 - **Signing needs the server set up.** Without `CARD_SIGNING_KEY` and `PHARMACY_CODES`, cards are unsigned and say so. A phone that has never been online cannot check a signature, and an offline phone cannot see that a card was cancelled. The card says both.
 - **Unsigned demo cards can still be made** so the demo works without an access code. They are marked "Unsigned" for the pharmacist and the patient.
