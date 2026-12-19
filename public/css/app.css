@@ -531,3 +531,46 @@ fieldset.field { border: 0; padding: 0; margin: 0 0 16px; }
 .slot-banner.m .slot-banner-icon { background: var(--morning-soft); color: var(--morning); }
 .slot-banner.a .slot-banner-icon { background: var(--afternoon-soft); color: var(--afternoon); }
 .slot-banner.n .slot-banner-icon { background: var(--night-soft); color: var(--night); }
+
+/* ---------- Safety states (pharmacist form and patient card) ---------- */
+.scope-note { background: var(--blue-soft); color: var(--ink); border-radius: var(--r-md); padding: 10px 14px; font-size: .92rem; margin: 0 0 14px; }
+.field-note { display: grid; gap: 8px; margin: -6px 0 14px; font-size: .92rem; font-weight: 600; }
+.field-note p, p.field-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+.field-note svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.field-note.ok { color: var(--ok); }
+.field-note.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--r-md); padding: 10px 12px; }
+.field-note .btn { justify-self: start; }
+.confirm { display: flex; gap: 10px; align-items: flex-start; font-weight: 650; cursor: pointer; }
+.confirm input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--blue); }
+.form-error ul { margin: 6px 0 0 20px; }
+.form-error li { margin: 2px 0; }
+.med.pending { opacity: .75; border-style: dashed; }
+.readback h3 { margin: 14px 0 6px; font-size: 1.05rem; }
+.readback ul { margin: 0 0 10px 20px; }
+.readback li { margin: 3px 0; }
+.rb-visit { font-weight: 650; }
+.rb-med { border-top: 1px solid var(--line); padding-top: 4px; }
+.readback .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.readback #confirm-create:disabled { opacity: .5; cursor: not-allowed; }
+.privacy-note, .stale-note { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; margin-top: 10px; }
+.privacy-note svg, .stale-note svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.privacy-note { color: var(--warn-ink); }
+.stale-note { background: var(--coral-soft); color: var(--danger); border-radius: var(--r-md); padding: 10px 12px; font-weight: 600; }
+.result.stale .qr { position: relative; }
+.result.stale .qr svg { opacity: .18; filter: grayscale(1); }
+.result.stale .qr::after { content: "OUT OF DATE"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; letter-spacing: .06em; color: var(--danger); transform: rotate(-12deg); font-size: 1.25rem; }
+.result.stale .link { text-decoration: line-through; }
+.result .actions a[aria-disabled="true"], .result .actions button:disabled { opacity: .4; pointer-events: none; cursor: not-allowed; }
+.print-card .pc-stale { display: none; }
+@media print {
+  .print-card[data-stale="true"] > :not(.pc-stale) { display: none !important; }
+  .print-card[data-stale="true"] .pc-stale { display: block; font-size: 16pt; font-weight: 800; }
+}
+.card-alert { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--r-md); padding: 12px 14px; margin: 14px 0; font-weight: 600; }
+.card-alert svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.card-alert.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.card-alert.info { background: var(--blue-soft); color: var(--ink); }
+.card-alert .btn { margin-top: 8px; }
+.ui-fallback { font-size: .85rem; color: var(--ink-3); margin-top: 6px; }
+.rem-check { display: grid; gap: 6px; margin-top: 12px; font-size: .95rem; }
+.rem-check .row { display: flex; gap: 8px; flex-wrap: wrap; }

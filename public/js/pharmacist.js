@@ -1,9 +1,11 @@
 import { LANGS, QTY_OPTIONS, DAY_OPTIONS, WEEK_OPTIONS, UNITS, TIMES, FOOD, WARNINGS } from './phrases.js';
-import { encodeRx, todayISO, checkupDate, formatDate, MAX_MEDS } from './rx.js';
+import { todayISO, checkupDate, formatDate, parseISO, MAX_MEDS } from './rx.js';
 import { medSentences, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
 import { ICONS } from './icons.js';
 import { medCardHTML, brandHTML, mountNav, qtyLabel, courseLabel, highlight, toast, registerSW } from './render.js';
+import { newMed, initialState, formProblems, buildRx, cardCode, isStale, readBack } from './rxform.js';
+import { checkMedicine, FORMULARY_OPTIONS } from './formulary.js';
 
 registerSW();
 mountNav({ href: '/p#sample', label: 'Sample card' });
@@ -13,17 +15,20 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
 };
 
-const newMed = () => ({ d: '', q: 1, u: 'tab', t: 'm', f: 'a', x: 5, w: '' });
-const state = { p: store.get('pharmhub:pharmacy') || '', n: '', l: 'pcm', k: 2, m: [newMed()] };
-let created = false;
+// Nothing clinical starts filled in: the pharmacist chooses every value (see rxform.js).
+const state = initialState(store.get('pharmhub:pharmacy') || '');
+let createdCode = null; // the exact card behind the QR code on screen
+let createdDay = null;
 
 const $ = (id) => document.getElementById(id);
 const pharmacyInput = $('pharmacy');
 const patientInput = $('patient');
 pharmacyInput.value = state.p;
+$('drug-names').innerHTML = FORMULARY_OPTIONS.map((o) => `<option value="${escapeHTML(o)}"></option>`).join('');
 
 const TIME_ICON = { m: 'morning', a: 'afternoon', n: 'night' };
 const qtyText = (q) => (q === 0.5 ? '½' : String(q));
+const complete = (m) => m.d.trim() && m.q != null && m.u && m.t && m.f != null && m.x != null;
 
 function toggle(group, value, label, pressed, extra = '') {
   return `<button type="button" class="toggle ${extra}" data-group="${group}" data-value="${value}" aria-pressed="${pressed}">${label}</button>`;
@@ -35,6 +40,18 @@ function renderVisitToggles() {
     .concat(WEEK_OPTIONS.map((w) => toggle('k', w, w === 1 ? 'In 1 week' : `In ${w} weeks`, state.k === w))).join('');
 }
 
+function checkHTML(med, i) {
+  const name = med.d.trim();
+  if (!name) return '';
+  const c = checkMedicine(name);
+  if (c.status === 'known') return `<p class="field-note ok">${ICONS.check}On this pharmacy's medicine list.</p>`;
+  return `<div class="field-note warn" role="alert">
+    <p>${ICONS.alert}${escapeHTML(c.message)}</p>
+    ${c.suggestion ? `<button type="button" class="btn btn-small btn-quiet" data-suggest="${i}" data-value="${escapeHTML(c.suggestion)}">Use ${escapeHTML(c.suggestion)}</button>` : ''}
+    <label class="confirm"><input type="checkbox" data-override="${i}" ${med.checked === name ? 'checked' : ''}> I checked "${escapeHTML(name)}" and it is right</label>
+  </div>`;
+}
+
 function medFormHTML(med, i) {
   const days = DAY_OPTIONS.map((d) => `<option value="${d}" ${med.x === d ? 'selected' : ''}>${d === 1 ? '1 day' : `${d} days`}</option>`).join('');
   return `<div class="med-form" data-med="${i}">
@@ -43,20 +60,21 @@ function medFormHTML(med, i) {
       ${state.m.length > 1 ? `<button type="button" class="icon-btn" data-remove="${i}" aria-label="Remove medicine ${i + 1}">${ICONS.trash}</button>` : ''}
     </div>
     <label class="field"><span>Medicine and strength</span>
-      <input type="text" data-name="${i}" list="drug-names" maxlength="60" value="${escapeHTML(med.d)}" placeholder="e.g. Amlodipine 5 mg" autocomplete="off">
+      <input type="text" data-name="${i}" list="drug-names" maxlength="60" value="${escapeHTML(med.d)}" placeholder="Start typing, e.g. Amlodipine 5 mg" autocomplete="off">
     </label>
+    <div data-check="${i}">${checkHTML(med, i)}</div>
     <div class="row2">
       <fieldset class="field"><legend>How many each time</legend><div class="toggles">${QTY_OPTIONS.map((q) => toggle('q', q, qtyText(q), med.q === q)).join('')}</div></fieldset>
       <fieldset class="field"><legend>Form</legend><div class="toggles">${Object.entries(UNITS).map(([k, u]) => toggle('u', k, u.label, med.u === k)).join('')}</div></fieldset>
     </div>
     <fieldset class="field"><legend>When to take it</legend><div class="toggles">${Object.entries(TIMES).map(([k, t]) => toggle('t', k, `${ICONS[TIME_ICON[k]]}${t.label}`, med.t.includes(k), `t-${k}`)).join('')}</div></fieldset>
     <div class="row2">
-      <fieldset class="field"><legend>Food</legend><div class="toggles">${Object.entries(FOOD).map(([k, f]) => toggle('f', k, f.label, med.f === k)).join('')}</div></fieldset>
+      <fieldset class="field"><legend>Food</legend><div class="toggles">${['b', 'a', ''].map((k) => toggle('f', k, FOOD[k].label, med.f === k)).join('')}</div></fieldset>
       <label class="field"><span>How long</span>
-        <select data-days="${i}"><option value="0" ${med.x === 0 ? 'selected' : ''}>Every day, don't stop</option>${days}</select>
+        <select data-days="${i}"><option value="" ${med.x == null ? 'selected' : ''} disabled>Choose how long</option><option value="0" ${med.x === 0 ? 'selected' : ''}>Every day, don't stop</option>${days}</select>
       </label>
     </div>
-    <fieldset class="field" style="margin-bottom:0"><legend>Extra instructions</legend><div class="toggles">${Object.entries(WARNINGS).map(([k, w]) => toggle('w', k, w.label, med.w.includes(k))).join('')}</div></fieldset>
+    <fieldset class="field" style="margin-bottom:0"><legend>Extra instructions (optional)</legend><div class="toggles">${Object.entries(WARNINGS).map(([k, w]) => toggle('w', k, w.label, med.w.includes(k))).join('')}</div></fieldset>
   </div>`;
 }
 
@@ -67,22 +85,27 @@ function renderMeds() {
   add.hidden = state.m.length >= MAX_MEDS;
 }
 
+let previewSentences = [];
 async function renderPreview() {
-  const v = await voiceFor(state.l);
-  const meds = state.m.map((m) => ({ ...m, d: m.d.trim() || 'Medicine name' }));
+  const lang = state.l || 'en';
+  const v = await voiceFor(lang);
   let offset = 0;
-  const html = meds.map((m, i) => {
-    const sentences = medSentences(m, state.l, v.text, { index: i, total: meds.length });
+  previewSentences = [];
+  const html = state.m.map((m, i) => {
+    if (!complete(m)) {
+      return `<article class="med pending" data-seg="${i}"><div class="med-name">${escapeHTML(m.d.trim() || `Medicine ${i + 1}`)}</div><p class="voice-note">Choose every option for this medicine to see and hear it.</p></article>`;
+    }
+    const sentences = medSentences({ ...m, d: m.d.trim() }, lang, v.text, { index: i, total: state.m.length });
+    previewSentences.push(...sentences);
     const out = medCardHTML(m, i, sentences, offset);
     offset += sentences.length;
     return out;
   }).join('');
-  const date = checkupDate({ i: todayISO(), k: state.k });
-  $('preview').innerHTML = html + (date ? `<div class="panel-card"><h2>${ICONS.calendar}Next check-up</h2><div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>` : '');
-  previewSentences = meds.flatMap((m, i) => medSentences(m, state.l, v.text, { index: i, total: meds.length }));
+  const date = state.k ? checkupDate({ i: todayISO(), k: state.k }) : null;
+  $('preview').innerHTML = (state.l ? '' : '<p class="voice-note">Choose the patient\'s language to hear the card in it.</p>')
+    + html + (date ? `<div class="panel-card"><h2>${ICONS.calendar}Next check-up</h2><div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>` : '');
 }
 
-let previewSentences = [];
 const player = new Player();
 $('preview').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-play-seg]');
@@ -96,20 +119,61 @@ $('preview').addEventListener('click', (e) => {
   const first = previewSentences.findIndex((s) => s.seg === seg);
   btn.setAttribute('aria-pressed', 'true');
   btn.innerHTML = ICONS.pause;
-  player.play(previewSentences.filter((s) => s.seg === seg), state.l, {
+  player.play(previewSentences.filter((s) => s.seg === seg), state.l || 'en', {
     onWords: (si, idx) => highlight($('preview'), first + si, idx),
     onEnd: () => { btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = ICONS.play; highlight($('preview'), null); },
   });
 });
 
+// ---- The created card: locked the moment the form no longer matches it ----
+function syncResult() {
+  if (createdCode == null) return;
+  const stale = isStale(createdCode, state, createdDay);
+  $('result').classList.toggle('stale', stale);
+  $('stale').hidden = !stale;
+  $('stale').innerHTML = stale
+    ? `${ICONS.alert}<span><strong>This QR code is out of date.</strong> The form changed after it was made, so it shows the old instructions. Open, WhatsApp, copy and print are off until you create the card again.</span>`
+    : '';
+  $('res-h').textContent = stale ? 'Old card: do not give this one' : 'Patient card ready';
+  $('result-actions').querySelectorAll('a, button').forEach((el) => {
+    if (el.tagName === 'A') {
+      if (stale) {
+        if (el.getAttribute('href')) el.dataset.href = el.getAttribute('href');
+        el.removeAttribute('href');
+        el.setAttribute('aria-disabled', 'true');
+        el.tabIndex = -1;
+      } else if (el.dataset.href) {
+        el.setAttribute('href', el.dataset.href);
+        el.removeAttribute('aria-disabled');
+        el.removeAttribute('tabindex');
+      }
+    } else el.disabled = stale;
+  });
+  $('print-card').dataset.stale = String(stale);
+}
+
+function closeReadback() {
+  $('readback').hidden = true;
+  $('readback').innerHTML = '';
+}
+
 function changed() {
+  closeReadback(); // a confirmation only counts for the exact form it was given for
   renderPreview();
-  if (created) $('stale').textContent = 'You changed the form. Create the card again to update the QR code.';
+  syncResult();
 }
 
 // ---- Events ----
 const form = $('rx-form');
 form.addEventListener('click', (e) => {
+  const sug = e.target.closest('[data-suggest]');
+  if (sug) {
+    const i = Number(sug.dataset.suggest);
+    state.m[i].d = sug.dataset.value;
+    state.m[i].checked = '';
+    renderMeds(); changed();
+    return;
+  }
   const rm = e.target.closest('[data-remove]');
   if (rm) {
     state.m.splice(Number(rm.dataset.remove), 1);
@@ -131,7 +195,6 @@ form.addEventListener('click', (e) => {
   const med = state.m[Number(medEl.dataset.med)];
   if (group === 't' || group === 'w') {
     const has = med[group].includes(raw);
-    if (group === 't' && has && med.t.length === 1) { toast('Pick at least one time of day.'); return; }
     med[group] = has ? med[group].replace(raw, '') : med[group] + raw;
     b.setAttribute('aria-pressed', String(!has));
   } else {
@@ -145,14 +208,27 @@ form.addEventListener('input', (e) => {
   const t = e.target;
   if (t === pharmacyInput) { state.p = t.value; store.set('pharmhub:pharmacy', t.value.trim()); }
   else if (t === patientInput) state.n = t.value;
-  else if (t.dataset.name != null) state.m[Number(t.dataset.name)].d = t.value;
-  else return;
+  else if (t.dataset.name != null) {
+    const i = Number(t.dataset.name);
+    state.m[i].d = t.value;
+    if (state.m[i].checked !== t.value.trim()) state.m[i].checked = '';
+    document.querySelector(`[data-check="${i}"]`).innerHTML = checkHTML(state.m[i], i);
+  } else return;
   changed();
 });
 
 form.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.days != null) { state.m[Number(t.dataset.days)].x = Number(t.value); changed(); }
+  if (t.dataset.override != null) {
+    const m = state.m[Number(t.dataset.override)];
+    m.checked = t.checked ? m.d.trim() : '';
+    changed();
+  }
+  if (t.dataset.confirmMed != null) {
+    const boxes = [...document.querySelectorAll('[data-confirm-med]')];
+    $('confirm-create').disabled = !boxes.every((x) => x.checked);
+  }
 });
 
 $('add-med').addEventListener('click', () => {
@@ -163,11 +239,50 @@ $('add-med').addEventListener('click', () => {
   inputs[inputs.length - 1]?.focus();
 });
 
-// ---- Create the card ----
+// ---- Step 1: check the form. Step 2: read back and confirm each medicine. Step 3: create. ----
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const err = $('form-error');
+  const problems = formProblems(state);
+  if (problems.length) {
+    err.innerHTML = `<strong>Not ready yet:</strong><ul>${problems.map((p) => `<li>${escapeHTML(p.msg)}</li>`).join('')}</ul>`;
+    const p = problems[0];
+    const target = p.med == null ? $(p.field === 'lang' ? 'lang-toggles' : 'checkup-toggles') : document.querySelector(`[data-med="${p.med}"]`);
+    target?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    closeReadback();
+    syncResult();
+    return;
+  }
+  err.innerHTML = '';
+  openReadback();
+  syncResult();
+});
+
+function openReadback() {
+  const rb = readBack(state);
+  const el = $('readback');
+  el.innerHTML = `<h2 id="rb-h">Read it back to the patient</h2>
+    <p>Say each line out loud and tick each medicine once the patient agrees. The card is made only after every medicine is ticked.</p>
+    <ul class="rb-visit">${rb.visit.map((l) => `<li>${escapeHTML(l)}</li>`).join('')}</ul>
+    ${rb.meds.map((m, i) => `<div class="rb-med">
+      <h3>${escapeHTML(m.title)}</h3>
+      <ul>${m.lines.map((l) => `<li>${escapeHTML(l)}</li>`).join('')}</ul>
+      <label class="confirm"><input type="checkbox" data-confirm-med="${i}"> I read medicine ${i + 1} back and it is right</label>
+    </div>`).join('')}
+    <div class="actions">
+      <button class="btn" type="button" id="confirm-create" disabled>Create the card</button>
+      <button class="btn btn-quiet" type="button" id="confirm-back">Go back and edit</button>
+    </div>`;
+  el.hidden = false;
+  $('confirm-back').addEventListener('click', () => { closeReadback(); $('create').scrollIntoView({ block: 'center' }); });
+  $('confirm-create').addEventListener('click', createCard);
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
 function plainLine(med) {
   const times = ['m', 'a', 'n'].filter((c) => med.t.includes(c)).map((c) => TIMES[c].label.toLowerCase());
   const when = times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}` : times[0];
-  const food = med.f ? `, ${FOOD[med.f].label.toLowerCase()}` : '';
+  const food = med.f ? `, ${FOOD[med.f].label.toLowerCase()}` : ', with or without food';
   const warn = ['f', 'n', 'k'].filter((c) => med.w.includes(c)).map((c) => ` ${WARNINGS[c].label}.`).join('');
   return `${qtyLabel(med)}, ${when}${food}. ${courseLabel(med)}.${warn}`;
 }
@@ -180,24 +295,18 @@ function qrSVG(text) {
   return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
 
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const err = $('form-error');
-  err.textContent = '';
-  const missing = state.m.findIndex((m) => !m.d.trim());
-  if (missing !== -1) {
-    err.textContent = `Add the name of medicine ${missing + 1}.`;
-    document.querySelector(`[data-name="${missing}"]`)?.focus();
-    return;
-  }
-  const rx = {
-    v: 1, p: state.p.trim(), n: state.n.trim(), l: state.l, i: todayISO(), k: state.k,
-    m: state.m.map((m) => ({ ...m, d: m.d.trim() })),
-  };
-  const url = `${location.origin}/p#${encodeRx(rx)}`;
+function createCard() {
+  if (formProblems(state).length) return; // the form changed under the read-back
+  const today = todayISO();
+  const rx = buildRx(state, today);
+  createdCode = cardCode(state, today);
+  createdDay = today;
+  const url = `${location.origin}/p#${createdCode}`;
   const svg = qrSVG(url);
   $('qr').innerHTML = svg || '<p class="status err">The QR code needs an internet connection to draw. The link below still works.</p>';
   $('link').textContent = url;
+  const until = formatDate(parseISO(rx.e), { day: 'numeric', month: 'long', year: 'numeric' });
+  $('privacy').innerHTML = `${ICONS.alert}<span>Anyone who has this link can read the card. Send it only to the patient or their carer. It stops opening after ${until}.</span>`;
   const msg = `Your medicine card${rx.p ? ` from ${rx.p}` : ''}. Tap to hear how to take your medicine: ${url}`;
   $('result-actions').innerHTML = `
     <a class="btn btn-small" href="${escapeHTML(url)}" target="_blank" rel="noopener">${ICONS.open}Open patient card</a>
@@ -205,28 +314,31 @@ form.addEventListener('submit', (e) => {
     <button class="btn btn-small btn-quiet" type="button" id="copy">${ICONS.copy}Copy link</button>
     <button class="btn btn-small btn-quiet" type="button" id="print">${ICONS.print}Print card</button>`;
   $('copy').addEventListener('click', async () => {
+    if (isStale(createdCode, state, createdDay)) return;
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast('Copy failed. Select the link and copy it.'); }
   });
-  $('print').addEventListener('click', () => window.print());
+  $('print').addEventListener('click', () => { if (!isStale(createdCode, state, createdDay)) window.print(); });
 
   const date = checkupDate(rx);
   $('print-card').innerHTML = `
+    <p class="pc-stale">This card is out of date. Create it again before printing.</p>
     <div class="pc-head">${brandHTML('/')}<strong>${escapeHTML(rx.p)}</strong></div>
     <div class="pc-body">
       <div><div class="qr">${svg || ''}</div><p class="scan">Scan to hear how to take your medicine</p><p>Pidgin, Igbo, Yorùbá, Hausa or English</p></div>
       <div>
         <h1>${rx.n ? `Medicine card for ${escapeHTML(rx.n)}` : 'Medicine card'}</h1>
-        <p>Given ${formatDate(new Date(), { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p>Given ${formatDate(new Date(), { day: 'numeric', month: 'long', year: 'numeric' })}. Valid until ${until}.</p>
         <ul>${rx.m.map((m) => `<li><strong>${escapeHTML(m.d)}:</strong> ${escapeHTML(plainLine(m))}</li>`).join('')}</ul>
         ${date ? `<p><strong>Next check-up:</strong> ${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Bring this card.</p>` : ''}
+        <p>Anyone who scans this code can read the card. Keep it with your medicine.</p>
       </div>
     </div>`;
 
-  created = true;
-  $('stale').textContent = '';
+  closeReadback();
   $('result').hidden = false;
+  syncResult();
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-});
+}
 
 renderVisitToggles();
 renderMeds();

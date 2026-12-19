@@ -37,14 +37,17 @@
 
         <section class="sheet" aria-labelledby="med-h">
           <h2 id="med-h">Medicines</h2>
+          <p class="scope-note">For simple regimens taken by mouth: tablets, capsules or 5 ml spoons, in the morning, afternoon or night. Not for injections, inhalers, drops, creams, tapering doses or "every 6 hours" schedules. Nothing is filled in for you: choose every option.</p>
           <div id="meds"></div>
           <button class="btn btn-quiet btn-small" type="button" id="add-med"></button>
         </section>
 
         <div style="margin-top:18px">
-          <button class="btn" type="submit" id="create" style="width:100%;min-height:60px;font-size:1.15rem">Create patient card</button>
-          <p class="form-error" id="form-error" role="alert"></p>
+          <button class="btn" type="submit" id="create" style="width:100%;min-height:60px;font-size:1.15rem">Check and read back</button>
+          <div class="form-error" id="form-error" role="alert"></div>
         </div>
+
+        <section class="sheet readback" id="readback" hidden aria-labelledby="rb-h" style="margin-top:18px"></section>
 
         <section class="sheet" id="result" hidden aria-labelledby="res-h" style="margin-top:18px">
           <h2 id="res-h">Patient card ready</h2>
@@ -53,8 +56,9 @@
             <div>
               <p><strong>Scan with the patient's phone camera,</strong> or send the link on WhatsApp. The card opens in the browser, no app needed.</p>
               <p class="link" id="link"></p>
+              <p class="privacy-note" id="privacy"></p>
               <div class="actions" id="result-actions"></div>
-              <p class="status" id="stale" role="status"></p>
+              <p class="stale-note" id="stale" role="alert" hidden></p>
             </div>
           </div>
         </section>
@@ -69,26 +73,7 @@
 
   <div class="print-card" id="print-card"></div>
 
-  <datalist id="drug-names">
-    <option value="Amlodipine 5 mg"></option>
-    <option value="Amlodipine 10 mg"></option>
-    <option value="Lisinopril 10 mg"></option>
-    <option value="Losartan 50 mg"></option>
-    <option value="Hydrochlorothiazide 25 mg"></option>
-    <option value="Metformin 500 mg"></option>
-    <option value="Glibenclamide 5 mg"></option>
-    <option value="Amoxicillin 500 mg"></option>
-    <option value="Amoxicillin-clavulanate 625 mg"></option>
-    <option value="Ciprofloxacin 500 mg"></option>
-    <option value="Metronidazole 400 mg"></option>
-    <option value="Paracetamol 500 mg"></option>
-    <option value="Ibuprofen 400 mg"></option>
-    <option value="Folic acid 5 mg"></option>
-    <option value="Ferrous sulphate 200 mg"></option>
-    <option value="Vitamin C 100 mg"></option>
-    <option value="Omeprazole 20 mg"></option>
-    <option value="Cough syrup"></option>
-  </datalist>
+  <datalist id="drug-names"></datalist>
 
   <script type="module" src="/js/pharmacist.js"></script>
 </body>
