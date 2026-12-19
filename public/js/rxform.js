@@ -9,7 +9,7 @@
 
 import { LANGS, TIMES, FOOD, WARNINGS, UNITS } from './phrases.js';
 import { encodeRx, cardExpiry } from './rx.js';
-import { checkMedicine } from './formulary.js';
+import { checkMedicine, medicineKey, formularyEntry, shorthandIn } from './formulary.js';
 import { qtyLabel, courseLabel } from './render.js';
 
 export function newMed() {
@@ -28,16 +28,39 @@ export function formProblems(state) {
   state.m.forEach((m, i) => {
     const n = `Medicine ${i + 1}`;
     if (!m.d.trim()) out.push({ med: i, field: 'name', msg: `${n}: add the name and strength.` });
-    else {
+    else if (shorthandIn(m.d)) {
+      // Never overridable: the buttons are the only place for dose, times and days.
+      out.push({ med: i, field: 'shorthand', msg: `${n}: the name has dosing shorthand (${shorthandIn(m.d)}). Put only the name and strength here, and choose the dose, times and days with the buttons.` });
+    } else {
       const check = checkMedicine(m.d);
       if (check.status !== 'known' && m.checked !== m.d.trim()) out.push({ med: i, field: 'override', msg: `${n}: ${check.message} Fix it, or confirm it is right.` });
+      const first = state.m.findIndex((o) => o.d.trim() && medicineKey(o.d) === medicineKey(m.d));
+      if (first < i) out.push({ med: i, field: 'duplicate', msg: `${n}: ${splitName(m.d)} is already medicine ${first + 1}. One medicine, one line: remove this one or change the first.` });
     }
+    for (const msg of conflicts(m)) out.push({ med: i, field: 'conflict', msg: `${n}: ${msg}` });
     if (m.q == null) out.push({ med: i, field: 'qty', msg: `${n}: choose how many each time.` });
     if (!m.u) out.push({ med: i, field: 'form', msg: `${n}: choose tablet, capsule or spoon.` });
     if (!m.t) out.push({ med: i, field: 'times', msg: `${n}: choose when to take it.` });
     if (m.f == null) out.push({ med: i, field: 'food', msg: `${n}: choose before food, after food or any time.` });
     if (m.x == null) out.push({ med: i, field: 'days', msg: `${n}: choose how long.` });
   });
+  return out;
+}
+
+const splitName = (d) => d.trim().replace(/\s*\d.*$/, '') || d.trim();
+
+/** Choices on one medicine that contradict each other. */
+export function conflicts(m) {
+  const out = [];
+  const w = m.w || '';
+  if (w.includes('f') && m.x === 0) out.push('"Finish all of it" does not fit a medicine taken every day with no end. Remove it or set how long.');
+  if (w.includes('f') && w.includes('n')) out.push('"Finish all of it" and "Don\'t stop without asking" say different things. Keep one.');
+  if (w.includes('k') && m.u && m.u !== 'spn') out.push('"Shake well" is for liquids. This medicine is a tablet or capsule.');
+  const entry = m.d.trim() ? formularyEntry(m.d) : null;
+  if (entry && m.u) {
+    if (entry.liquid && m.u !== 'spn') out.push(`${entry.name} is a liquid on this list. Choose spoon, not tablet or capsule.`);
+    if (!entry.liquid && m.u === 'spn') out.push(`${entry.name} is a tablet or capsule on this list. For a syrup, write the syrup's own name and strength.`);
+  }
   return out;
 }
 

@@ -19,7 +19,7 @@ export const FORMULARY = [
   { name: 'Ferrous sulphate', strengths: ['200 mg'] },
   { name: 'Vitamin C', strengths: ['100 mg'] },
   { name: 'Omeprazole', strengths: ['20 mg', '40 mg'] },
-  { name: 'Cough syrup', strengths: [] },
+  { name: 'Cough syrup', strengths: [], liquid: true },
 ];
 
 /** Every "Name strength" pair, for the autocomplete list. */
@@ -72,4 +72,37 @@ export function checkMedicine(input) {
     return { status: 'unknown-strength', message: `${entry.name} ${strength} is not a strength on this list (${entry.strengths.join(', ')}).` };
   }
   return { status: 'known', message: '' };
+}
+
+/** The medicine's identity for duplicate checks: the list's name if it is on the list, else the typed name. */
+export function medicineKey(input) {
+  const { name } = splitMedicine(input);
+  const entry = FORMULARY.find((f) => norm(f.name) === norm(name));
+  return norm(entry ? entry.name : name);
+}
+
+/** The list entry for a typed medicine, if any. */
+export function formularyEntry(input) {
+  const { name } = splitMedicine(input);
+  return FORMULARY.find((f) => norm(f.name) === norm(name)) || null;
+}
+
+// Dosing shorthand belongs in the buttons, not the name. Typed into the name, it would be shown and
+// spoken as part of the medicine's name while the buttons might say something else.
+const SHORTHAND = [
+  [/\b(od|bd|bid|tds|tid|qds|qid|nocte|mane|prn|stat|sos|hs|qhs|ac|pc|q\d+h)\b/, (m) => `"${m[1]}"`],
+  [/\b\d+\s*[-–]\s*\d+\s*[-–]\s*\d+\b/, (m) => `"${m[0]}"`],
+  [/(?:^|\s)[x×]\s*\d+|\b\d+\s*\/\s*(?:7|52|12)\b/, (m) => `"${m[0].trim()}"`],
+  [/\b\d+(?:\.\d+)?\s*(tabs?|tablets?|caps?|capsules?|spoons?|tsp|teaspoons?)\b/, (m) => `"${m[0]}"`],
+  [/\b(daily|twice|thrice|once|times|days?|weeks?|morning|afternoon|night|before|after|food|meals?)\b/, (m) => `"${m[1]}"`],
+];
+
+/** Returns the shorthand found in a medicine name (for the message), or null. */
+export function shorthandIn(input) {
+  const s = String(input || '').toLowerCase().replace(/(\b[a-z])\.(?=[a-z]\b|[a-z]\.)/g, '$1').replace(/\.(?=\s|$)/g, ' ');
+  for (const [re, show] of SHORTHAND) {
+    const m = re.exec(s);
+    if (m) return show(m);
+  }
+  return null;
 }

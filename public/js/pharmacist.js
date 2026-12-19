@@ -5,7 +5,7 @@ import { voiceFor, Player } from './voice.js';
 import { ICONS } from './icons.js';
 import { medCardHTML, brandHTML, mountNav, qtyLabel, courseLabel, highlight, toast, registerSW } from './render.js';
 import { newMed, initialState, formProblems, buildRx, cardCode, isStale, readBack } from './rxform.js';
-import { checkMedicine, FORMULARY_OPTIONS } from './formulary.js';
+import { checkMedicine, FORMULARY_OPTIONS, shorthandIn } from './formulary.js';
 
 registerSW();
 mountNav({ href: '/p#sample', label: 'Sample card' });
@@ -43,6 +43,10 @@ function renderVisitToggles() {
 function checkHTML(med, i) {
   const name = med.d.trim();
   if (!name) return '';
+  const sh = shorthandIn(name);
+  if (sh) {
+    return `<div class="field-note warn" role="alert"><p>${ICONS.alert}Dosing shorthand in the name (${escapeHTML(sh)}). Put only the name and strength here, and use the buttons below for the dose, times and days. This can't be overridden.</p></div>`;
+  }
   const c = checkMedicine(name);
   if (c.status === 'known') return `<p class="field-note ok">${ICONS.check}On this pharmacy's medicine list.</p>`;
   return `<div class="field-note warn" role="alert">
@@ -50,6 +54,13 @@ function checkHTML(med, i) {
     ${c.suggestion ? `<button type="button" class="btn btn-small btn-quiet" data-suggest="${i}" data-value="${escapeHTML(c.suggestion)}">Use ${escapeHTML(c.suggestion)}</button>` : ''}
     <label class="confirm"><input type="checkbox" data-override="${i}" ${med.checked === name ? 'checked' : ''}> I checked "${escapeHTML(name)}" and it is right</label>
   </div>`;
+}
+
+// Duplicates and contradictory choices, shown on the medicine itself as soon as they happen.
+function conflictHTML(i) {
+  const ps = formProblems(state).filter((p) => p.med === i && (p.field === 'duplicate' || p.field === 'conflict'));
+  if (!ps.length) return '';
+  return `<div class="field-note warn" role="alert">${ps.map((p) => `<p>${ICONS.alert}${escapeHTML(p.msg.replace(/^Medicine \d+: /, ''))}</p>`).join('')}</div>`;
 }
 
 function medFormHTML(med, i) {
@@ -63,6 +74,7 @@ function medFormHTML(med, i) {
       <input type="text" data-name="${i}" list="drug-names" maxlength="60" value="${escapeHTML(med.d)}" placeholder="Start typing, e.g. Amlodipine 5 mg" autocomplete="off">
     </label>
     <div data-check="${i}">${checkHTML(med, i)}</div>
+    <div data-conflict="${i}" aria-live="polite">${conflictHTML(i)}</div>
     <div class="row2">
       <fieldset class="field"><legend>How many each time</legend><div class="toggles">${QTY_OPTIONS.map((q) => toggle('q', q, qtyText(q), med.q === q)).join('')}</div></fieldset>
       <fieldset class="field"><legend>Form</legend><div class="toggles">${Object.entries(UNITS).map(([k, u]) => toggle('u', k, u.label, med.u === k)).join('')}</div></fieldset>
@@ -159,6 +171,7 @@ function closeReadback() {
 
 function changed() {
   closeReadback(); // a confirmation only counts for the exact form it was given for
+  state.m.forEach((_, i) => { const el = document.querySelector(`[data-conflict="${i}"]`); if (el) el.innerHTML = conflictHTML(i); });
   renderPreview();
   syncResult();
 }
