@@ -132,7 +132,7 @@ How it works:
 - The card sends `/api/schedule` the phone's Web Push subscription, its time zone, and for each time of day the time, the last day and a short generic message such as "Your night medicine. Tap to hear how to take it."
 - That schedule is saved as one private file in Vercel Blob. **No medicine names or doses are stored**; the card on the phone still holds the prescription.
 - `/api/reminders` checks every schedule and sends the reminders that are due, using the `web-push` library with VAPID keys. Each reminder is sent once per day, and finished or expired schedules are deleted.
-- A GitHub Actions workflow (`.github/workflows/send-reminders.yml`) calls `/api/reminders` every 5 minutes. GitHub can start scheduled jobs a few minutes late, so a reminder still goes out up to 90 minutes after its time. Vercel's daily cron in `vercel.json` is a backup.
+- A GitHub Actions workflow (`.github/workflows/send-reminders.yml`) calls `/api/reminders` every 5 minutes. GitHub only starts scheduled runs every few hours on a quiet repository (we saw gaps of 3 to 6 hours), which would have missed most dose times, so each run stays alive for up to 5 h 50 min and makes the 5-minute calls itself; a newer run replaces the old one. A reminder still goes out up to 90 minutes after its time if a call is late. Vercel's daily cron in `vercel.json` is a backup.
 
 The card shows one reminder status, worked out from facts: off, blocked (notifications not allowed, so nothing will appear), scheduled but not confirmed, or on (a test reminder arrived on this phone). It never says scheduled while notifications are blocked. **Send a test reminder** reports when it was sent and when it arrived; if nothing arrives in 30 seconds it says so and what to check.
 

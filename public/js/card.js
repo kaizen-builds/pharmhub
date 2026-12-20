@@ -546,6 +546,7 @@ async function turnOnReminders() {
   const btn = app.querySelector('#rem-on');
   try {
     if (!pushSupported()) return;
+    if (Notification.permission === 'default') pushStatus(ui(lang, 'remAsk'));
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { pushStatus(ui(lang, 'remNotAllowed'), 'err'); refreshPushUI(); return; }
     btn.disabled = true;
@@ -596,6 +597,7 @@ async function sendTest() {
   if (!pushSupported()) return;
   try {
     if (Notification.permission !== 'granted') {
+      pushStatus(ui(lang, 'remAsk'));
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') { pushStatus(ui(lang, 'testAllow'), 'err'); refreshPushUI(); return; }
     }

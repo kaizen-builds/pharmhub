@@ -101,6 +101,7 @@ const EN = {
   testLate: "The test reminder hasn't arrived after 30 seconds. Check that notifications are allowed, the phone is online and not in battery saver, then try again. Until a test arrives, don't rely on reminders.",
   testFail: "The reminder could not be sent.",
   testTitle: "Time for {name}",
+  remAsk: "Allow notifications when your phone asks.",
   draft: '',
 };
 
@@ -196,6 +197,7 @@ const PCM = {
   testLate: "The test reminder never reach after 30 seconds. Check say notification dey allowed, the phone get network and battery saver no dey on, then try again. Until test reach, no depend on reminder.",
   testFail: "We no fit send the reminder.",
   testTitle: "Time to take {name}",
+  remAsk: "When your phone ask, allow notification.",
   draft: 'The Pidgin for this page na draft. Native speaker and pharmacist never check am yet. Safety notes still show the English.',
 };
 
@@ -291,6 +293,7 @@ const IG = {
   testLate: "Ihe ncheta nnwale abịaghị mgbe sekọnd 30 gachara. Lelee na e kwere ozi ngosi, na ekwentị nọ n'ịntanetị, na battery saver agbanyụọla, wee nwaa ọzọ. Ruo mgbe nnwale bịara, atụkwasịla ihe ncheta obi.",
   testFail: "Enweghị ike izipu ihe ncheta.",
   testTitle: "Oge {name}",
+  remAsk: "Mgbe ekwentị gị jụrụ, kwe ozi ngosi.",
   draft: 'Igbo dị na ibe a bụ ndepụta. Onye Igbo bụ asụsụ nne ya na onye na-ere ọgwụ elebebeghị ya anya. Ihe ịdọ aka ná ntị na-egosikwa Bekee.',
 };
 
@@ -386,6 +389,7 @@ const YO = {
   testLate: "Ìrántí àdánwò kò dé lẹ́yìn ìṣẹ́jú-àáyá 30. Wò ó pé a gba ìfitónilétí láàyè, pé fóònù wà lórí íńtánẹ́ẹ̀tì, àti pé battery saver kò tàn, lẹ́yìn náà gbìyànjú lẹ́ẹ̀kan sí i. Títí àdánwò yóò fi dé, má ṣe gbára lé ìrántí.",
   testFail: "A kò lè fi ìrántí náà ránṣẹ́.",
   testTitle: "Àkókò {name}",
+  remAsk: "Nígbà tí fóònù rẹ bá béèrè, gba ìfitónilétí láàyè.",
   draft: 'Yorùbá ojú ewé yìí jẹ́ àkọ́kọ. Ẹni tí Yorùbá jẹ́ èdè abínibí rẹ̀ àti oníṣègùn òògùn kò tíì yẹ̀ ẹ́ wò. Àwọn ìkìlọ̀ tún fi Gẹ̀ẹ́sì hàn.',
 };
 
@@ -481,6 +485,7 @@ const HA = {
   testLate: "Tunatarwar gwaji ba ta iso ba bayan daƙiƙa 30. Ku duba an ba da izinin sanarwa, wayar tana da intanet kuma battery saver a kashe yake, sannan ku sake gwadawa. Kafin gwaji ya iso, kada ku dogara da tunatarwa.",
   testFail: "Ba a iya aika tunatarwar ba.",
   testTitle: "Lokacin {name}",
+  remAsk: "Idan wayarku ta tambaya, ku ba da izinin sanarwa.",
   draft: 'Rubutun Hausa a wannan shafin daftari ne. Mai jin Hausa da mai ba da magani ba su duba shi ba tukuna. Gargaɗin tsaro suna nuna Turanci ma.',
 };
 
