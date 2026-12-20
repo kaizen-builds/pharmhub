@@ -4,7 +4,8 @@ import { medSentences, escapeHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
 import { ICONS } from './icons.js';
 import { medCardHTML, brandHTML, mountNav, qtyLabel, courseLabel, highlight, toast, registerSW } from './render.js';
-import { newMed, initialState, formProblems, buildRx, cardCode, isStale, readBack } from './rxform.js';
+import { newMed, initialState, formProblems, buildRx, cardCode, isStale, readBack, previewBlocks } from './rxform.js';
+import { ui } from './ui.js';
 import { checkMedicine, FORMULARY_OPTIONS, shorthandIn } from './formulary.js';
 import { addEntry, setTeachBack, summary, toCSV } from './pilot.js';
 
@@ -131,25 +132,52 @@ function renderMeds() {
   add.hidden = state.m.length >= MAX_MEDS;
 }
 
+// The live preview shows and speaks only what the form says right now.
+// - Every change stops anything playing and bumps previewRun, so a slow render that finishes late
+//   (voices load asynchronously) is thrown away instead of drawing old instructions over new ones.
+// - A medicine with a safety problem (over the daily maximum, the same ingredient twice, shorthand,
+//   an unconfirmed name, contradictory choices) gets no instructions and no Listen button.
+// - It is written in the patient's language, headings included, like the card itself.
 let previewSentences = [];
+let previewRun = 0;
 async function renderPreview() {
+  const run = ++previewRun;
   const lang = state.l || 'en';
+  const t = (key, vars) => ui(lang, key, vars);
   const v = await voiceFor(lang);
+  if (run !== previewRun) return; // the form changed while the voices loaded
+  const blocked = previewBlocks(state);
+  const sentences = [];
   let offset = 0;
-  previewSentences = [];
   const html = state.m.map((m, i) => {
-    if (!complete(m)) {
-      return `<article class="med pending" data-seg="${i}"><div class="med-name">${escapeHTML(m.d.trim() || `Medicine ${i + 1}`)}</div><p class="voice-note">Choose every option for this medicine to see and hear it.</p></article>`;
+    const name = escapeHTML(m.d.trim() || `Medicine ${i + 1}`);
+    if (blocked.has(i)) {
+      return `<article class="med pending blocked" data-seg="${i}" data-blocked="true"><div class="med-name">${name}</div>
+        <div class="field-note warn" role="alert"><p>${ICONS.alert}<strong>Not shown or read out:</strong> ${blocked.get(i).map(escapeHTML).join(' ')}</p></div></article>`;
     }
-    const sentences = medSentences({ ...m, d: m.d.trim() }, lang, v.text, { index: i, total: state.m.length, address: state.a });
-    previewSentences.push(...sentences);
-    const out = medCardHTML(m, i, sentences, offset);
-    offset += sentences.length;
+    if (!complete(m)) {
+      return `<article class="med pending" data-seg="${i}"><div class="med-name">${name}</div><p class="voice-note">Choose every option for this medicine to see and hear it.</p></article>`;
+    }
+    const mine = medSentences({ ...m, d: m.d.trim() }, lang, v.text, { index: i, total: state.m.length, address: state.a });
+    sentences.push(...mine);
+    const out = medCardHTML({ ...m, d: m.d.trim() }, i, mine, offset, { lang, address: state.a });
+    offset += mine.length;
     return out;
   }).join('');
   const date = state.k ? checkupDate({ i: todayISO(), k: state.k }) : null;
+  previewSentences = sentences;
+  $('preview').dataset.code = previewCode();
   $('preview').innerHTML = (state.l ? '' : '<p class="voice-note">Choose the patient\'s language to hear the card in it.</p>')
-    + html + (date ? `<div class="panel-card"><h2>${ICONS.calendar}Next check-up</h2><div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>` : '');
+    + html + (date ? `<div class="panel-card"><h2>${ICONS.calendar}${escapeHTML(t('checkup'))}</h2><div class="big-date">${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>` : '');
+}
+
+// What the preview was drawn from: compared again before anything is read out.
+const previewCode = () => JSON.stringify([state.l, state.a, state.k, state.m.map((m) => [m.d.trim(), m.q, m.u, m.t, m.f, m.x, m.w, m.checked])]);
+
+function stopPreview() {
+  player.stop();
+  document.querySelectorAll('#preview .say-btn').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.innerHTML = ICONS.play; });
+  highlight($('preview'), null);
 }
 
 const player = new Player();
@@ -157,15 +185,17 @@ $('preview').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-play-seg]');
   if (!btn) return;
   const wasOn = btn.getAttribute('aria-pressed') === 'true';
-  player.stop();
-  document.querySelectorAll('#preview .say-btn').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.innerHTML = ICONS.play; });
-  highlight($('preview'), null);
+  stopPreview();
   if (wasOn) return;
   const seg = Number(btn.dataset.playSeg);
+  // Never read out a preview that no longer matches the form, or a medicine the form now blocks.
+  if ($('preview').dataset.code !== previewCode() || previewBlocks(state).has(seg)) { renderPreview(); return; }
   const first = previewSentences.findIndex((s) => s.seg === seg);
+  const lines = previewSentences.filter((s) => s.seg === seg);
+  if (first < 0 || !lines.length) return;
   btn.setAttribute('aria-pressed', 'true');
   btn.innerHTML = ICONS.pause;
-  player.play(previewSentences.filter((s) => s.seg === seg), state.l || 'en', {
+  player.play(lines, state.l || 'en', {
     onWords: (si, idx) => highlight($('preview'), first + si, idx),
     onEnd: () => { btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = ICONS.play; highlight($('preview'), null); },
   });
@@ -204,6 +234,7 @@ function closeReadback() {
 }
 
 function changed() {
+  stopPreview(); // never keep reading instructions the pharmacist just changed
   closeReadback(); // a confirmation only counts for the exact form it was given for
   state.m.forEach((_, i) => { const el = document.querySelector(`[data-conflict="${i}"]`); if (el) el.innerHTML = conflictHTML(i); });
   renderPreview();

@@ -47,7 +47,24 @@ Medicine names themselves are always read by the phone's voice, with "mg" read a
 | Yorùbá | Complete draft, not reviewed |
 | Hausa | Complete draft in the respectful "ku", not reviewed |
 
-Covered: headings, buttons, the day strip, food and course labels, warning labels, the signed, unsigned, cancelled, changed and expired messages, the privacy warning, and the missed-dose, storage and seek-help notes. Not yet covered: the short reminder status lines under "Dose reminders", which stay in English.
+Covered: headings (including the "Time for your night medicine" banner a reminder opens), buttons, the day strip, food and course labels, warning labels, the reminder status lines and messages, the signed, unsigned, cancelled, changed and expired messages, the privacy warning, and the missed-dose, storage and seek-help notes. Reminder status lines also show the English underneath, because they say whether a reminder will arrive.
+
+### Pidgin lines reworded after testing
+
+A tester found some Pidgin lines could be misread. These were changed:
+
+| Was | Now | Why |
+| --- | --- | --- |
+| Your next check-up na in two weeks | Your next check-up go be in two weeks | "na in" can be heard as "that's it" |
+| Do am for five days | Take am for five days | says what to do |
+| Nothing (on the day strip) | No medicine | "nothing" can read as "nothing to worry about" |
+| 2 tablet every time | 2 tablet each time you take am | "every time" can read as "always" |
+| Every day, no stop | Every day. No stop am | reads as two clear instructions |
+| E go stop to open after (date) | After (date), e no go open again | "stop to open" is unclear |
+| unless dem tell you | unless your pharmacist talk say make you do am | says who |
+| Off am | Off the reminder | says what |
+
+The two spoken lines (check-up and "Take am for") play with the phone's voice until they are re-recorded.
 
 ## Safety notes
 

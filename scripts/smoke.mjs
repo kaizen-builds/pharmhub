@@ -145,7 +145,8 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   check('a card for a woman speaks to her with ki', toHer.includes('Maganinki shi ne') && toHer.includes('kin ci abinci') && !/maganinka|\bka\b/.test(toHer), toHer.slice(0, 200));
   await fresh(`${BASE}/p#${encodeRx(rx)}`);
   const fresh0 = await text('#perm-state');
-  check('reminder status: off (or blocked) on a fresh phone, nothing scheduled shown', /^(Reminders are off on this phone\.|Notifications are blocked)/.test(fresh0) && (await text('#sched-state')) === '', fresh0);
+  check('reminder status: off (or blocked) on a fresh phone, nothing scheduled shown', /(Reminders are off on this phone\.|Notifications are blocked)/.test(fresh0) && (await text('#sched-state')) === '', fresh0);
+  check('reminder status is in Hausa, English underneath', /^(Tunatarwa a kashe|An toshe sanarwa)/.test(fresh0) && (await text('#perm-state .en-copy')).length > 10, fresh0);
   // Reminders saved as on for this card, but notifications are not allowed: never say scheduled.
   await p.evaluate(() => localStorage.setItem('pharmhub:reminders', JSON.stringify({ on: true, card: location.hash, times: {} })));
   await p.reload(); await p.waitForTimeout(700);
@@ -173,6 +174,11 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   const pcm = encodeRx({ ...rx, l: 'pcm', n: 'Pidgin' });
   await p.evaluate(() => localStorage.setItem('pharmhub:lang', 'ha'));
   await fresh(`${BASE}/p#${pcm}`);
+  {
+    const pc = await text('main');
+    check('Pidgin card: reminder heading and status in Pidgin', pc.includes('Medicine reminder') && /Reminder dey off|This phone don block/.test(pc), pc.slice(0, 160));
+    check('Pidgin card: spoken lines are the clear ones', pc.includes('Take am for five days') && !pc.includes('Do am for') && !/check-up na in/.test(pc));
+  }
   check('Pidgin card opens in Pidgin despite an old saved Hausa choice', (await p.getAttribute('.lang-pick button[aria-pressed="true"]', 'data-lang')) === 'pcm');
   await p.click('.lang-pick button[data-lang="en"]'); await p.waitForTimeout(400);
   await fresh(`${BASE}/p#${encodeRx({ ...rx, l: 'pcm', n: 'Other' })}`);
@@ -243,7 +249,22 @@ const offSite = (ctx) => ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(u
   check('6,000 mg of paracetamol a day is flagged on the medicine', (await p.textContent('[data-conflict="0"]')).includes('6,000 mg of paracetamol a day'));
   await p.click('#create');
   check('over the daily maximum blocks the card', (await p.textContent('#form-error')).includes('adult maximum is 4,000 mg') && await p.isHidden('#readback'));
+  await p.waitForTimeout(300);
+  check('the preview neither shows nor reads out 6,000 mg', await p.$('#preview [data-seg="0"][data-blocked="true"]') !== null && !(await p.$('#preview [data-play-seg="0"]')) && !(await p.textContent('#preview')).includes('Take four'));
   await pick(0, 'q', 2);
+  await p.waitForTimeout(300);
+  check('fixing the dose brings the preview and its Listen button back', (await p.textContent('#preview')).includes('Take two tablets') && await p.$('#preview [data-play-seg="0"]') !== null);
+  // Listening, then changing the dose: playback stops and the preview shows the new dose only.
+  await p.click('#preview [data-play-seg="0"]');
+  await pick(0, 'q', 4);
+  await p.waitForTimeout(300);
+  check('a change stops playback and the blocked dose has no Listen button', !(await p.$('#preview .say-btn[aria-pressed="true"]')) && !(await p.$('#preview [data-play-seg="0"]')));
+  await pick(0, 'q', 2);
+  // The preview is in the patient's language, headings included.
+  await p.click('button[data-group="l"][data-value="pcm"]'); await p.waitForTimeout(300);
+  const pv = (await p.textContent('#preview')).replace(/\s+/g, ' ');
+  check('Pidgin preview: headings and Listen in Pidgin', pv.includes('Hear am') && pv.includes('each time you take am') && pv.includes('After you don chop'), pv.slice(0, 200));
+  await p.click('button[data-group="l"][data-value="en"]'); await p.waitForTimeout(300);
   check('3,000 mg a day is allowed', !(await p.$('[data-conflict="0"]')) || !(await p.textContent('[data-conflict="0"]')).includes('maximum'));
   await p.fill('[data-name="0"]', 'Amoxicillin 500 mg'); await pick(0, 'u', 'cap');
   await pick(0, 'w', 'k');

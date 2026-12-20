@@ -230,18 +230,23 @@ function slotBanner(rx) {
   if (!meds.length) return '';
   return `<section class="slot-banner ${slot}" aria-labelledby="sb-h">
     <span class="slot-banner-icon">${ICONS[SLOT_INFO[slot].icon]}</span>
-    <div><h2 id="sb-h">Time for your ${SLOT_INFO[slot].label.toLowerCase()} medicine</h2>
+    <div><h2 id="sb-h">${L(`slotDue_${slot}`)}</h2>
     <p>${meds.map((m) => escapeHTML(m.d)).join(', ')}</p></div>
     <button class="say-btn" type="button" id="slot-listen" aria-pressed="false">${ICONS.play}<span>${L('listen')}</span></button>
   </section>`;
 }
 
+let renderRun = 0;
 async function render() {
-  player.stop();
+  stopAll();
+  const run = ++renderRun;
   const { rx, sample, fromSaved } = state;
   if (!rx) { app.innerHTML = emptyHTML(state); return; }
 
   const v = await voiceFor(lang);
+  // A newer render started while the voices loaded (another language tapped): drop this one,
+  // so the words on screen and the words read out are always from the same render.
+  if (run !== renderRun) return;
   script = cardScript(rx, lang, v.text);
   const langLabel = LANGS.find((l) => l.code === lang).label;
 
@@ -280,8 +285,8 @@ async function render() {
 
   app.innerHTML = `<div class="card-sky"><div class="card-page">
     <div class="card-head">
-      ${sample ? '<span class="example-tag">Example card</span>' : '<span></span>'}
-      <div class="size-pick" role="group" aria-label="Text size">${SIZES.map(([k, l, name]) => `<button type="button" data-size="${k}" aria-label="${name}" aria-pressed="${document.documentElement.dataset.size === k}">${l}</button>`).join('')}</div>
+      ${sample ? `<span class="example-tag">${L('example')}</span>` : '<span></span>'}
+      <div class="size-pick" role="group" aria-label="${L('textSize')}">${SIZES.map(([k, l, name]) => `<button type="button" data-size="${k}" aria-label="${name}" aria-pressed="${document.documentElement.dataset.size === k}">${l}</button>`).join('')}</div>
     </div>
     <div class="card-title">
       <h1>${rx.n ? L('cardFor', { name: rx.n }) : L('yourCard')}</h1>
@@ -470,7 +475,7 @@ async function getSubscription(create) {
   let sub = await reg.pushManager.getSubscription();
   if (!sub && create) {
     const res = await fetch('/api/vapid');
-    if (!res.ok) throw new Error('Reminders aren\'t set up on the server yet.');
+    if (!res.ok) throw new Error(ui(lang, 'remNoServer'));
     const { publicKey } = await res.json();
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
   }
@@ -488,7 +493,7 @@ function currentReminderStatus() {
     sameCard: st.card === location.hash,
     testedAt: st.card === location.hash ? st.testedAt || null : null,
     times,
-  });
+  }, (key, vars) => ui(lang, key, vars), (d) => dateIn(lang, d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
 }
 
 function nextReminderText() {
@@ -504,7 +509,7 @@ function nextReminderText() {
       if (d > now && d <= lastDay(state.rx, k).setHours(23, 59) && (!next || d < next)) next = d;
     }
   }
-  return next ? `Next reminder: ${next.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${prettyTime(`${next.getHours()}:${next.getMinutes()}`)}.` : 'No more reminders: the course has ended.';
+  return next ? ui(lang, next.toDateString() === now.toDateString() ? 'nextToday' : 'nextTomorrow', { time: prettyTime(`${next.getHours()}:${next.getMinutes()}`) }) : ui(lang, 'remEnded');
 }
 
 let testTimer = null;
@@ -517,7 +522,7 @@ if ('serviceWorker' in navigator) {
     const at = new Date(e.data.at);
     const st = reminderState();
     if (st.on && st.card === location.hash) store.set('pharmhub:reminders', JSON.stringify({ ...st, testedAt: at.toISOString() }));
-    pushStatus(`Test reminder arrived at ${prettyTime(`${at.getHours()}:${at.getMinutes()}`)}.`, 'ok');
+    pushStatus(ui(lang, 'testArrived', { time: prettyTime(`${at.getHours()}:${at.getMinutes()}`) }), 'ok');
     refreshPushUI();
   });
 }
@@ -528,7 +533,7 @@ async function refreshPushUI() {
   const r = currentReminderStatus();
   const perm = app.querySelector('#perm-state');
   const sched = app.querySelector('#sched-state');
-  if (perm) { perm.textContent = r.text; perm.className = `rem-status ${r.kind}`; }
+  if (perm) { perm.innerHTML = safe(r.key, r.vars); perm.className = `rem-status ${r.kind}`; }
   // The next reminder time only when something is really scheduled here and can appear.
   if (sched) sched.textContent = r.kind === 'on' || r.kind === 'unconfirmed' ? nextReminderText() : '';
   if (r.kind === 'unsupported') {
@@ -542,9 +547,9 @@ async function turnOnReminders() {
   try {
     if (!pushSupported()) return;
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { pushStatus('Notifications were not allowed, so reminders are off.', 'err'); return; }
+    if (perm !== 'granted') { pushStatus(ui(lang, 'remNotAllowed'), 'err'); refreshPushUI(); return; }
     btn.disabled = true;
-    pushStatus('Turning on reminders…');
+    pushStatus(ui(lang, 'remTurningOn'));
     const sub = await getSubscription(true);
     const rx = state.rx;
     const text = reminderText(lang, state.rx.a);
@@ -560,15 +565,15 @@ async function turnOnReminders() {
       body: JSON.stringify({ subscription: sub.toJSON(), tz: new Date().getTimezoneOffset(), start: rx.i, slots }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Reminders could not be turned on.');
+    if (!res.ok) throw new Error(data.error || ui(lang, 'remFailOn'));
     const prev = reminderState();
     store.set('pharmhub:reminders', JSON.stringify({ on: true, times, card: location.hash, testedAt: prev.card === location.hash ? prev.testedAt || null : null }));
-    toast('Reminders scheduled');
+    toast(ui(lang, 'remScheduled'));
     await render();
     pushStatus('');
   } catch (err) {
     if (btn) btn.disabled = false;
-    pushStatus(err.message || 'Reminders could not be turned on.', 'err');
+    pushStatus(err.message || ui(lang, 'remFailOn'), 'err');
   }
 }
 
@@ -579,11 +584,11 @@ async function turnOffReminders() {
       await fetch('/api/schedule', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
     }
     store.set('pharmhub:reminders', JSON.stringify({ on: false, times: reminderTimes() }));
-    toast('Reminders are off');
+    toast(ui(lang, 'remOffToast'));
     await render();
     pushStatus('');
   } catch (err) {
-    pushStatus(err.message || 'Reminders could not be turned off.', 'err');
+    pushStatus(err.message || ui(lang, 'remFailOff'), 'err');
   }
 }
 
@@ -592,32 +597,32 @@ async function sendTest() {
   try {
     if (Notification.permission !== 'granted') {
       const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { pushStatus('Allow notifications first to get a test reminder.', 'err'); return; }
+      if (perm !== 'granted') { pushStatus(ui(lang, 'testAllow'), 'err'); refreshPushUI(); return; }
     }
     const sub = await getSubscription(true);
     const v = await voiceFor(lang);
     const med = state.rx.m[0];
     const body = caption(medSentences(med, lang, v.text, { address: state.rx.a })[1]); // [0] is the name, [1] the dose
-    pushStatus('Sending a test reminder…');
+    pushStatus(ui(lang, 'testSending'));
     const res = await fetch('/api/test-push', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subscription: sub.toJSON(), title: `Time for ${med.d}`, body, url: `/p${location.hash}`, delay: 4 }),
+      body: JSON.stringify({ subscription: sub.toJSON(), title: ui(lang, 'testTitle', { name: med.d }), body, url: `/p${location.hash}`, delay: 4 }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'The reminder could not be sent.');
+    if (!res.ok) throw new Error(data.error || ui(lang, 'testFail'));
     const sent = new Date();
     testSentAt = sent.getTime();
-    pushStatus(`Test sent at ${prettyTime(`${sent.getHours()}:${sent.getMinutes()}`)}. Waiting for it to arrive on this phone…`);
-    toast('Test reminder sent');
+    pushStatus(ui(lang, 'testSent', { time: prettyTime(`${sent.getHours()}:${sent.getMinutes()}`) }));
+    toast(ui(lang, 'testSentToast'));
     clearTimeout(testTimer);
     testTimer = setTimeout(() => {
       if (!testSentAt) return;
       testSentAt = 0;
-      pushStatus("The test reminder hasn't arrived after 30 seconds. Check that notifications are allowed, the phone is online and not in battery saver, then try again. Until a test arrives, don't rely on reminders.", 'err');
+      pushStatus(ui(lang, 'testLate'), 'err');
     }, 30000);
   } catch (err) {
-    pushStatus(err.message || 'The reminder could not be sent.', 'err');
+    pushStatus(err.message || ui(lang, 'testFail'), 'err');
   }
 }
 

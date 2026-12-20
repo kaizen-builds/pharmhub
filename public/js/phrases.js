@@ -59,7 +59,7 @@ export const PHRASES = {
   food_before: { meaning: 'before food', en: 'before food', pcm: 'before you chop', ig: 'tupu i rie nri', yo: 'kí o tó jẹun', ha: 'kafin ka ci abinci', ha_f: 'kafin ki ci abinci', ha_r: 'kafin ku ci abinci' },
   food_after: { meaning: 'after food', en: 'after food', pcm: 'after you don chop', ig: 'mgbe i richara nri', yo: 'lẹ́yìn tí o bá jẹun', ha: 'bayan ka ci abinci', ha_f: 'bayan kin ci abinci', ha_r: 'bayan kun ci abinci' },
 
-  for: { meaning: 'Do this for (how long)', en: 'Do this for', pcm: 'Do am for', ig: 'Mee nke a ruo', yo: 'Ṣe èyí fún', ha: 'Ka yi haka har', ha_f: 'Ki yi haka har', ha_r: 'Ku yi haka har' },
+  for: { meaning: 'Do this for (how long)', en: 'Do this for', pcm: 'Take am for', ig: 'Mee nke a ruo', yo: 'Ṣe èyí fún', ha: 'Ka yi haka har', ha_f: 'Ki yi haka har', ha_r: 'Ku yi haka har' },
   word_day: { meaning: 'day (one)', en: 'day', pcm: 'day', ig: 'ụbọchị', yo: 'ọjọ́', ha: 'kwana' },
   word_days: { meaning: 'days', en: 'days', pcm: 'days', ig: 'ụbọchị', yo: 'ọjọ́', ha: 'kwana' },
   word_week: { meaning: 'week (one)', en: 'week', pcm: 'week', ig: 'izu', yo: 'ọ̀sẹ̀', ha: 'mako' },
@@ -89,7 +89,7 @@ export const PHRASES = {
   checkup_in: {
     meaning: 'Your next check-up is in (how long)',
     en: 'Your next check-up is in',
-    pcm: 'Your next check-up na in',
+    pcm: 'Your next check-up go be in',
     ig: "Ị ga-alọghachi ka e lelee gị n'ime", yo: 'Àyẹ̀wò rẹ tó kàn yóò wáyé ní', ha: 'Ganin likita na gaba zai kasance nan da' },
   checkup_bring: { meaning: 'Bring this card with you', en: 'Bring this card with you.', pcm: 'Carry this card come.', ig: 'Bịa na kaadị a.', yo: 'Mú káàdì yìí wá.', ha: 'Ka zo da wannan katin.', ha_f: 'Ki zo da wannan katin.', ha_r: 'Ku zo da wannan katin.' },
   done: { meaning: 'Closing line', en: 'Get well soon.', pcm: 'Make you get better quick.', ig: 'Ka ahụ dị gị mma ngwa ngwa.', yo: 'Ara á yá ọ.', ha: 'Allah ya ba ka lafiya.', ha_f: 'Allah ya ba ki lafiya.', ha_r: 'Allah ya ba ku lafiya.' },
@@ -152,6 +152,13 @@ export function phraseText(key, lang) {
   const p = PHRASES[base];
   if (!p) return '';
   return (v && p[`${lang}_${v}`]) || p[lang] || '';
+}
+
+/** True when the manifest has a clip for key that was made from exactly this text. */
+export function shippedClipFits(manifest, key, text) {
+  if (!manifest || !manifest.clips || !manifest.clips[key]) return false;
+  const made = manifest.texts && manifest.texts[key];
+  return made == null || made === text;
 }
 
 /** What a recording key means, for the Voice studio. */

@@ -36,14 +36,14 @@ export function formProblems(state) {
       const check = checkMedicine(m.d);
       if (check.status !== 'known' && m.checked !== m.d.trim()) out.push({ med: i, field: 'override', msg: `${n}: ${check.message} Fix it, or confirm it is right.` });
       const first = state.m.findIndex((o) => o.d.trim() && medicineKey(o.d) === medicineKey(m.d));
-      if (first < i) out.push({ med: i, field: 'duplicate', msg: `${n}: ${splitName(m.d)} is already medicine ${first + 1}. One medicine, one line: remove this one or change the first.` });
+      if (first < i) out.push({ med: i, lines: [first, i], field: 'duplicate', msg: `${n}: ${splitName(m.d)} is already medicine ${first + 1}. One medicine, one line: remove this one or change the first.` });
       else {
         // Same active ingredient under another name (Panadol and paracetamol). Never overridable.
         const mine = ingredientsOf(m.d);
         const j = state.m.findIndex((o, k) => k < i && o.d.trim() && ingredientsOf(o.d).some((x) => mine.includes(x)));
         if (j >= 0) {
           const shared = ingredientsOf(state.m[j].d).find((x) => mine.includes(x));
-          out.push({ med: i, field: 'ingredient', msg: `${n}: ${splitName(m.d)} contains ${shared}, like medicine ${j + 1} (${splitName(state.m[j].d)}). Taken together they add up. Keep one line for ${shared}.` });
+          out.push({ med: i, lines: [j, i], field: 'ingredient', msg: `${n}: ${splitName(m.d)} contains ${shared}, like medicine ${j + 1} (${splitName(state.m[j].d)}). Taken together they add up. Keep one line for ${shared}.` });
         }
       }
     }
@@ -69,7 +69,28 @@ export function formProblems(state) {
     if (!max || t.mg <= max) continue;
     const i = t.lines[t.lines.length - 1];
     const where = t.lines.length > 1 ? ` (medicines ${t.lines.map((x) => x + 1).join(' and ')} together)` : '';
-    out.push({ med: i, field: 'maxdose', msg: `Medicine ${i + 1}: this is ${fmt(t.mg)} mg of ${ing} a day${where}. The adult maximum is ${fmt(max)} mg a day. Lower the number each time or how often.` });
+    out.push({ med: i, lines: [...t.lines], field: 'maxdose', msg: `Medicine ${i + 1}: this is ${fmt(t.mg)} mg of ${ing} a day${where}. The adult maximum is ${fmt(max)} mg a day. Lower the number each time or how often.` });
+  }
+  return out;
+}
+
+// Problems that make a medicine's instructions wrong or unsafe to say out loud, not just unfinished.
+const UNSAFE = ['shorthand', 'override', 'duplicate', 'ingredient', 'maxdose', 'conflict'];
+
+/**
+ * Medicines the live preview must not show or speak yet: index -> the reasons, in reading order.
+ * A preview that reads out a blocked dose (6000 mg of paracetamol, Panadol on top of paracetamol)
+ * would teach the patient the very thing the card refuses to print.
+ */
+export function previewBlocks(state, problems = formProblems(state)) {
+  const out = new Map();
+  for (const p of problems) {
+    if (!UNSAFE.includes(p.field)) continue;
+    for (const i of p.lines || [p.med]) {
+      if (i == null) continue;
+      if (!out.has(i)) out.set(i, []);
+      out.get(i).push(p.msg.replace(/^Medicine \d+: /, ''));
+    }
   }
   return out;
 }

@@ -67,6 +67,8 @@ These rules exist because a wrong card is worse than no card. Each one has a tes
 | Plain timing | Every dose sentence says "every day" before the times ("Take one capsule every day in the morning and at night"), and starts by naming the medicine and strength, with units read out in full. | `test/speech.test.js`, `scripts/smoke.mjs` |
 | Right form of address | Hausa says "you" differently to a woman (ki), a man (ka) and respectfully (ku). The pharmacist must choose one for a Hausa card. An old card with none uses the respectful form, never a guessed gender. | `test/speech.test.js`, `scripts/smoke.mjs` |
 | Patient's language, honestly labelled | Every heading, button, warning and safety note is in the patient's language, marked on the card as an unreviewed draft, with the English under each safety line. See [TRANSLATIONS.md](TRANSLATIONS.md). | `test/ui.test.js`, `scripts/smoke.mjs` |
+| Live preview never reads a blocked dose | While the pharmacist fills the form, a medicine with a safety problem (over the daily maximum, the same ingredient twice, shorthand, an unconfirmed name, contradictory choices) shows the reason and no instructions and no Listen button. Every change stops playback, and a preview that finishes drawing after a newer change is thrown away, so what is shown and read out always matches the form. The preview is in the patient's language, headings included. | `test/round4.test.js`, `scripts/smoke.mjs` |
+| Heard matches written | Each shipped recording notes the words it was made from. When a line is reworded, its old clip stops playing and the phone's voice reads the new words until it is recorded again. | `test/round4.test.js` |
 | Works without a CDN | The QR and zip libraries are served from the site (`public/vendor`) with recorded hashes, and cached for offline use. | `test/offline.test.js`, `scripts/smoke.mjs` |
 
 Run them:
@@ -84,7 +86,7 @@ The same Amoxicillin card, as PharmHub says it:
 | Language | What the patient hears |
 | --- | --- |
 | English | Take one capsule in the morning, in the afternoon and at night, after food. Do this for five days. Finish all of it, even if you feel better. |
-| Pidgin | Take one capsule for morning, for afternoon and for night, after you don chop. Do am for five days. Finish all of am, even if you don dey feel better. |
+| Pidgin | Take one capsule for morning, for afternoon and for night, after you don chop. Take am for five days. Finish all of am, even if you don dey feel better. |
 | Igbo | Ṅụọ otu kapsul n'ụtụtụ, n'ehihie na n'abalị, mgbe i richara nri. Mee nke a ruo ụbọchị ise. Ṅụchaa ya niile, ọ bụrụgodị na ahụ adịla gị mma. |
 | Yorùbá | Lo kápúsù kan ní àárọ̀, ní ọ̀sán àti ní alẹ́, lẹ́yìn tí o bá jẹun. Ṣe èyí fún ọjọ́ márùn-ún. Lo gbogbo rẹ̀ tán, bí ara rẹ bá tilẹ̀ ti yá. |
 | Hausa | Sha kafsul ɗaya da safe, da rana da kuma da dare, bayan ka ci abinci. Ka yi haka har kwana biyar. Ka shanye duka, ko da ka ji sauƙi. |
@@ -269,7 +271,7 @@ Recordings made in the studio also play straight away on cards opened on the sam
 - **The medicine list is a short demo list** of 17 common medicines. A real pharmacy needs its own list, and an override is still possible.
 - **Reminder delivery is not measured.** The page shows whether a test arrived on that phone, but there is no evidence yet across phones, networks or battery savers.
 - **No shorthand parser.** PharmHub does not read `tds`, `BD` or `1-0-1`; it blocks them in the name and the pharmacist taps the choices.
-- **Reminder status lines are English.** The card's headings, buttons and safety notes are translated; the short notification status messages are not yet.
+- **Two reworded Pidgin lines use the phone's voice for now.** "Take am for" (was "Do am for") and "Your next check-up go be in" (was "na in", which can be heard as "that's it") need new Spitch clips: run `scripts/gen-voices.mjs pcm` with a Spitch key.
 
 ## Pilot plan and payer hypothesis
 

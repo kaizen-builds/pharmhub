@@ -4,7 +4,7 @@
 //   3. the phone's own text-to-speech, for any words not yet recorded.
 // Captions follow the same order, so a corrected Igbo line shows everywhere.
 
-import { PHRASES, phraseText, studioKeys } from './phrases.js';
+import { PHRASES, phraseText, studioKeys, shippedClipFits } from './phrases.js';
 import { idbEntries } from './idb.js';
 
 const manifests = {};
@@ -41,7 +41,10 @@ export function forgetLocal(lang) {
 export async function voiceFor(lang) {
   const [m, local] = await Promise.all([loadManifest(lang), loadLocal(lang)]);
   const text = (key) => local.caps[key] || (m.captions && m.captions[key]) || phraseText(key, lang);
-  const clip = (key) => local.urls[key] || (m.clips && m.clips[key] ? `/audio/${lang}/${m.clips[key]}` : null);
+  // A shipped clip is used only while it still says the written line. When a line is reworded,
+  // its old recording is dropped and the phone's voice reads the new words until it is re-recorded,
+  // so what is heard always matches what is shown.
+  const clip = (key) => local.urls[key] || (shippedClipFits(m, key, text(key)) ? `/audio/${lang}/${m.clips[key]}` : null);
   const keys = studioKeys(lang);
   const recorded = keys.filter((k) => clip(k)).length;
   // Lines with no recording yet, so the card can say which words use the phone's own voice.
