@@ -153,7 +153,7 @@ async function renderPreview() {
     const name = escapeHTML(m.d.trim() || `Medicine ${i + 1}`);
     if (blocked.has(i)) {
       return `<article class="med pending blocked" data-seg="${i}" data-blocked="true"><div class="med-name">${name}</div>
-        <div class="field-note warn" role="alert"><p>${ICONS.alert}<strong>Not shown or read out:</strong> ${blocked.get(i).map(escapeHTML).join(' ')}</p></div></article>`;
+        <div class="field-note warn" role="alert"><p>${ICONS.alert}<span><strong>Not shown or read out.</strong> ${blocked.get(i).map((m) => escapeHTML(m.charAt(0).toUpperCase() + m.slice(1))).join(' ')}</span></p></div></article>`;
     }
     if (!complete(m)) {
       return `<article class="med pending" data-seg="${i}"><div class="med-name">${name}</div><p class="voice-note">Choose every option for this medicine to see and hear it.</p></article>`;
