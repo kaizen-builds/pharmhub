@@ -6,6 +6,7 @@ import { medSentences, captionHTML } from './script.js';
 import { voiceFor, Player } from './voice.js';
 import { ICONS, logoMark } from './icons.js';
 import { cloudSVG } from './clouds.js';
+import { ui } from './ui.js';
 import { medCardHTML, brandHTML, mountNav, langSegHTML, highlight, registerSW } from './render.js';
 
 mountNav();
@@ -72,21 +73,24 @@ document.getElementById('notifs').innerHTML = [
 const screen = document.getElementById('phone-screen');
 let heroLang = 'pcm';
 
+let heroRun = 0;
 async function renderHero() {
+  const run = ++heroRun;
   const v = await voiceFor(heroLang);
+  if (run !== heroRun) return; // another language was tapped while the voices loaded
   const sentences = medSentences(AMOX, heroLang, v.text);
   screen.innerHTML = `
     <div class="mini-head">${brandHTML('/')}<span class="mini-who">For Mama Chioma</span></div>
     <div class="mini-lang">${langSegHTML(LANGS, heroLang, 'Card language')}</div>
-    <button class="listen-all" type="button" aria-pressed="false">${ICONS.speaker}<span>Listen</span></button>
-    <div class="med-list">${medCardHTML(AMOX, 0, sentences, 0)}</div>`;
+    <button class="listen-all" type="button" aria-pressed="false">${ICONS.speaker}<span>${ui(heroLang, 'listenAll')}</span></button>
+    <div class="med-list">${medCardHTML(AMOX, 0, sentences, 0, { lang: heroLang })}</div>`;
   const listen = screen.querySelector('.listen-all');
   const label = listen.querySelector('span');
   const say = screen.querySelector('[data-play-seg]');
   const start = (btn) => {
     screen.querySelector('.med').classList.add('speaking');
-    if (btn === listen) label.textContent = 'Stop';
-    play(btn, screen, sentences, heroLang, () => { label.textContent = 'Listen'; });
+    if (btn === listen) label.textContent = ui(heroLang, 'stop');
+    play(btn, screen, sentences, heroLang, () => { label.textContent = ui(heroLang, 'listenAll'); });
   };
   listen.addEventListener('click', () => start(listen));
   say.addEventListener('click', () => start(say));
